@@ -5,7 +5,7 @@ Section 4 of the professor’s **Job Hunter AI Agent Challenge** requires submis
 1. Paste **both the GitHub repository link and the Vercel live URL into the comments area of that designated card**, together with your full name: **Nouhaila El Mouhadeb**.
 2. Alternatively, attach the two links to that same card, with attachment names that clearly include your full name, for example `Nouhaila El Mouhadeb — GitHub` and `Nouhaila El Mouhadeb — Vercel`.
 
-Naming the student is required for full credit. Replace the pending GitHub field below with the actual verified repository URL before submitting. The live URL is already verified, but the deployment currently presents a demonstration; retain the honest status below.
+Naming the student is required for full credit. Both exact links are below. The live deployment currently presents a demonstration; retain the honest status below. The GitHub repository is private, so the professor must have repository access to review the code; no collaborator invitation has been sent.
 
 **Project:** Job Hunter Agent for Nouhaila El Mouhadeb
 
@@ -13,7 +13,7 @@ Naming the student is required for full credit. Replace the pending GitHub field
 
 **Application URL:** https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
 
-**GitHub repository:** PENDING — verify the exact repository URL and that the reviewed source code has been published before pasting the link into Trello.
+**GitHub repository:** https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb (private)
 
 **Deployed application source:** `70ce2f2ea70cc01d348f07e968b072e4505f4f57` (documentation may have later commits).
 
@@ -23,20 +23,21 @@ Naming the student is required for full credit. Replace the pending GitHub field
 Nouhaila El Mouhadeb
 Job Hunter Agent for Nouhaila El Mouhadeb
 
-GitHub: PENDING — replace with the verified repository URL
+GitHub: https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb
 Vercel: https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
 
 Status: published demonstration. Fictional sample listings are labeled;
 real CV, Gemini, Gmail, and scheduled job sources are not activated.
+The GitHub repository is private; the professor needs access to review it.
 ```
 
-Do not submit the placeholder as a repository link. If using attachments instead, attach both actual links and label each with **Nouhaila El Mouhadeb**.
+If using attachments instead of a comment, attach both exact links and label each with **Nouhaila El Mouhadeb**.
 
 ## Purpose
 
 A private assistant for a six-month internship beginning in January 2027, with Dubai preferred over Paris. It prioritizes CRM, lifecycle/email marketing, customer analytics, digital marketing, paid media, and UX in luxury, hospitality, beauty, and premium retail. The uploaded and reviewed CV supplies verified qualifications.
 
-## Delivered workflow
+## Implemented workflow — connected services required
 
 - CV upload and extracted-fact review.
 - Job discovery/import, filtering, evaluation explanations, and saved/application states.
@@ -58,4 +59,4 @@ A private assistant for a six-month internship beginning in January 2027, with D
 
 The repository contains setup/deployment instructions, a secret-free `.env.example`, architecture notes, source access decisions, test procedures, and publishing scripts.
 
-Do not put an owner's CV, OAuth credentials, recruiter contact data, or private application materials into a public Trello attachment. Repository access for the professor can be granted separately if the repository remains private.
+Do not put an owner's CV, OAuth credentials, recruiter contact data, or private application materials into a public Trello attachment. The repository is private. Arrange professor access separately if needed; no invitation has been performed.

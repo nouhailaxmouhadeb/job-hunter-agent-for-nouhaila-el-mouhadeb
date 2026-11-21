@@ -3,6 +3,10 @@
 Student: **Nouhaila El Mouhadeb**
 
 - Application: https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
+- GitHub repository: https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb
+- Repository visibility: private
+- GitHub owner: `nouhailaxmouhadeb`
+- GitHub repository ID: `1466689626`
 - Target: production
 - Status: READY
 - Vercel project: `prj_PCqfWnphTsITBIjXk1LjQBUU37gF`
@@ -22,7 +26,7 @@ Student: **Nouhaila El Mouhadeb**
 
 The public dashboard is a demonstration, not an activated autonomous job search. It contains fictional job listings and sample scores. No real CV is stored, no live Gemini evaluation has run, no Gmail application has been sent, and no server schedule has been activated. Source-access limitations remain documented in SOURCE-ACCESS.md.
 
-GitHub identity is verified as `nouhailaxmouhadeb`. Both GitHub GraphQL repository creation and REST `POST /user/repos` reject creation by the connected app. The owner must create an empty private repository with the requested name. No repository URL is presented as published until creation and a successful source push are verified.
+GitHub identity and access to the existing repository are verified as `nouhailaxmouhadeb`. The private repository is https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb. The professor must have access to this private repository to review its source and history; no collaborator invitation was sent by this task. Application runtime source is the Vercel commit recorded above; later documentation commits do not change that deployed runtime.
 
 The source repository remains the authoritative code/history. The Vercel deployment was created directly from reviewed local source; it is not yet connected to a GitHub auto-deployment integration.
 
