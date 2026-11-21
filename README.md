@@ -2,6 +2,8 @@
 
 A private personal workspace for finding a six-month marketing internship starting in January 2027, with Dubai first and Paris second. The application organizes opportunities, compares verified CV evidence with job requirements, and prepares English or French applications for human approval.
 
+**Published demonstration:** [https://job-hunter-agent-for-nouhaila-el-mo.vercel.app](https://job-hunter-agent-for-nouhaila-el-mo.vercel.app). Vercel production deployment is ready. Real CV, AI, Gmail and scheduled-source integrations are not activated; sample listings are fictional. GitHub publication awaits creation of the empty repository by its owner because the connected app cannot create repositories.
+
 **The uploaded CV is the source of truth. No qualification, achievement, recruiter email, or completed application may be invented. Every Gmail application requires a separate explicit approval.**
 
 Desktop and mobile previews: [dashboard](docs/screenshots/dashboard-desktop.png) · [mobile](docs/screenshots/dashboard-mobile.png). These screenshots contain fictional demonstration data.

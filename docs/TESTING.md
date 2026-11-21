@@ -88,3 +88,11 @@ No live application email was sent. Production URLs must be filled after actual 
 - Live CV parsing through authenticated storage, proposal generation/approval, Gemini scoring, Gmail OAuth/send, Adzuna access, SQL/RLS execution, cloud queue/scheduler, and GitHub/Vercel publication still require account setup and live verification. No real email was sent.
 
 The final browser rerun also passed against the optimized production server: 19 passed, 1 intentional duplicate skip, in 34.7 seconds. The tested source includes conservative posting-detail extraction and editable/approvable CV proposals; provider-dependent proposal generation still requires live credentials.
+
+## Public Vercel verification — 21 November 2026
+
+The deployed production demonstration at https://job-hunter-agent-for-nouhaila-el-mo.vercel.app passed the same browser suite: **19 passed, 1 intentional duplicate viewport skip, in 33.3 seconds**. Anonymous navigation, filters, saved state, job details, mobile widths, CV/send demo guards, and private API response behavior were verified on the public host.
+
+The managed test environment required its configured HTTPS proxy and provided CA in Chromium's trusted certificate store. TLS verification remained enabled. An initial browser attempt failed because that environment configuration was missing; it did not reach the application. After configuring the environment, the full public-host suite passed without an application code change.
+
+This verifies the published demonstration. It does not verify activated Supabase, Gemini, Gmail, job-source accounts or scheduled jobs, which remain unconfigured.
