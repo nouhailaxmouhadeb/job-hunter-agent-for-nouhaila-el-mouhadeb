@@ -2,7 +2,7 @@
 
 A private personal workspace for finding a six-month marketing internship starting in January 2027, with Dubai first and Paris second. The application organizes opportunities, compares verified CV evidence with job requirements, and prepares English or French applications for human approval.
 
-**Published demonstration:** [https://job-hunter-agent-for-nouhaila-el-mo.vercel.app](https://job-hunter-agent-for-nouhaila-el-mo.vercel.app). Vercel production deployment is ready. Real CV, AI, Gmail and scheduled-source integrations are not activated; sample listings are fictional. GitHub publication awaits creation of the empty repository by its owner because the connected app cannot create repositories.
+**Published demonstration:** [https://job-hunter-agent-for-nouhaila-el-mo.vercel.app](https://job-hunter-agent-for-nouhaila-el-mo.vercel.app). Vercel production deployment is ready. Real CV, AI, Gmail and scheduled-source integrations are not activated; sample listings are fictional. GitHub publication is pending verification of the exact repository URL and source upload.
 
 **The uploaded CV is the source of truth. No qualification, achievement, recruiter email, or completed application may be invented. Every Gmail application requires a separate explicit approval.**
 
@@ -132,4 +132,6 @@ The personal-use deployment is not a public multi-user service. Expanding the au
 
 ## Submission
 
-Use [the Trello submission template](docs/TRELLO-SUBMISSION.md) under **Nouhaila El Mouhadeb**. Fill in the actual verified GitHub and Vercel URLs after publication. No deployment URLs are fabricated or bundled with the source.
+Following section 4 of the professor’s challenge, paste **both the GitHub repository URL and the Vercel live URL in the comments area of the designated Trello card**, together with **Nouhaila El Mouhadeb**. Alternatively, attach both links to that same card and clearly label each attachment with the full student name. Do not create a separate card as the submission.
+
+Use [the Trello submission template](docs/TRELLO-SUBMISSION.md). The verified demonstration URL is https://job-hunter-agent-for-nouhaila-el-mo.vercel.app; replace the GitHub placeholder only after the actual repository and published source are verified. Keep the demonstration/integration status explicit when submitting.

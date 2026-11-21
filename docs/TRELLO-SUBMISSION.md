@@ -1,6 +1,11 @@
 # Nouhaila El Mouhadeb — Job Hunter Agent
 
-Copy the following into the Trello card after publication and replace all pending fields with verified results.
+Section 4 of the professor’s **Job Hunter AI Agent Challenge** requires submission on the **designated Trello card**. Do not create a separate card as the submission.
+
+1. Paste **both the GitHub repository link and the Vercel live URL into the comments area of that designated card**, together with your full name: **Nouhaila El Mouhadeb**.
+2. Alternatively, attach the two links to that same card, with attachment names that clearly include your full name, for example `Nouhaila El Mouhadeb — GitHub` and `Nouhaila El Mouhadeb — Vercel`.
+
+Naming the student is required for full credit. Replace the pending GitHub field below with the actual verified repository URL before submitting. The live URL is already verified, but the deployment currently presents a demonstration; retain the honest status below.
 
 **Project:** Job Hunter Agent for Nouhaila El Mouhadeb
 
@@ -8,9 +13,24 @@ Copy the following into the Trello card after publication and replace all pendin
 
 **Application URL:** https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
 
-**GitHub repository:** PENDING — the owner must create the empty private repository `job-hunter-agent-for-nouhaila-el-mouhadeb`; the connected GitHub app cannot create repositories. Code will be pushed after the repository exists.
+**GitHub repository:** PENDING — verify the exact repository URL and that the reviewed source code has been published before pasting the link into Trello.
 
 **Deployed application source:** `70ce2f2ea70cc01d348f07e968b072e4505f4f57` (documentation may have later commits).
+
+## Comment to paste into the designated card
+
+```text
+Nouhaila El Mouhadeb
+Job Hunter Agent for Nouhaila El Mouhadeb
+
+GitHub: PENDING — replace with the verified repository URL
+Vercel: https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
+
+Status: published demonstration. Fictional sample listings are labeled;
+real CV, Gemini, Gmail, and scheduled job sources are not activated.
+```
+
+Do not submit the placeholder as a repository link. If using attachments instead, attach both actual links and label each with **Nouhaila El Mouhadeb**.
 
 ## Purpose
 
