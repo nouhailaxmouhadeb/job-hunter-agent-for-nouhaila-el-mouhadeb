@@ -26,8 +26,8 @@ Source code and configured accounts are different kinds of evidence. The [public
 | --- | --- |
 | GitHub / Vercel | Existing private repository and published production URL |
 | Five job providers | All five public feeds verified live on 26 November 2026; persistence and scheduled execution require the deployed backend and installed cron jobs |
-| Supabase | Free integration installed in Vercel and owner Auth account prepared; application SQL schema, private CV upload, persistence, and cron activation remain pending |
-| CV | Real source supplied privately; extracted facts require owner review before Gemini uses them |
+| Supabase | Free integration installed in Vercel and owner Auth account prepared; original CV secured in private storage; application SQL schema, profile row, job persistence, and cron activation remain pending |
+| CV | Original PDF stored without overwrite, downloaded bytes matched the original, and anonymous public download was denied; application profile registration awaits migrations and owner review before Gemini |
 | Gemini | Gateway OIDC and direct-key transports implemented; real model access/credits must pass the authenticated **Test AI connection** action |
 | Gmail | Send-only OAuth and approval code implemented; owner's Google OAuth client and consent remain required; no live application has been sent |
 
