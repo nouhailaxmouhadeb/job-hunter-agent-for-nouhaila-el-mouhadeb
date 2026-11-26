@@ -1,48 +1,43 @@
-# Job sources and access policy
+# Source access and coverage
 
-The shortlist has five sources, but this repository does **not** claim that all five have authorized direct-search API integrations. Current source status must be visible in the dashboard.
+The default five automatic sources are documented public employer feeds. They avoid scraping restricted job boards and require no job-data API keys. They are a curated employer selection, not exhaustive platform-wide search engines.
 
-| Source | Search relevance | Implemented/allowed path | Remaining limitation |
+## Validated defaults
+
+All configured board feeds responded successfully on **26 November 2026 at approximately 19:51 UTC**. Counts describe that point-in-time validation, not permanent availability or a stored search run.
+
+| Provider | Public interface / official documentation | Reviewed employer boards | Published records / role-location matches |
 | --- | --- | --- | --- |
-| Welcome to the Jungle | Paris internships and marketing | Native alerts exist; permitted user-supplied material may be imported | Direct scraping prohibited; no validated public candidate search API |
-| APEC | Paris internships and graduate roles | Disabled pending permission | Terms restrict automated capture/navigation and linking; do not import or publish deep links without clearance |
-| Bayt | Dubai and UAE | Native alerts exist; permitted user-supplied material may be imported | Alerts are daily/weekly; no validated public search API; no automated inbox ingestion in this release |
-| GulfTalent | Dubai and Gulf | Native alerts exist; permitted user-supplied material may be imported | Scraping restricted; no validated public search API; delivery cadence/completeness outside app control |
-| Adzuna | Paris/France | Official API, explicitly enabled with developer credentials | Confirm quota, pricing, attribution, retention and AI-processing terms; no assumed UAE coverage |
+| Lever | `api.lever.co/v0/postings/{board}?mode=json` · [Postings API](https://github.com/lever/postings-api) | Vestiaire Collective, Ekimetrics, Deliverect | 41 / 7 |
+| Ashby | `api.ashbyhq.com/posting-api/job-board/{board}` · [Public Job Posting API](https://developers.ashbyhq.com/docs/public-job-posting-api) | Back Market, Voodoo, Ziina, Checkout.com | 297 / 40 |
+| Greenhouse | `boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true` · [Job Board API](https://docs.greenhouse.io/job-board) | Artefact, Deliveroo, Sotheby's, Mirakl | 326 / 19 |
+| SmartRecruiters | Public company Posting API · [Posting API](https://developers.smartrecruiters.com/docs/posting-api) | AccorCorpo and AccorHotel, bounded Paris/Issy/Dubai queries | 363 / 26 |
+| Recruitee XML | `{board}.recruitee.com/api/feeds/offers.xml` · [Official API FAQ](https://support.recruitee.com/en/articles/8213076-faq-api) | AMI PARIS, Focus Entertainment | 52 / 10 |
 
-## Source references
+Deliverect's verified empty board is a successful empty response, not a network failure. Matches are preliminary role/location candidates, not Gemini compatibility scores or confirmed six-month internships. Known incompatible and unspecified logistics remain visible for transparent evaluation.
 
-- Welcome to the Jungle: [alert guide](https://help.welcometothejungle.com/comment-optimiser-sa-recherche-demploi-en-activant-les-alertes) and [platform terms](https://www.welcometothejungle.com/fr/pages/terms).
-- APEC: [alert FAQ](https://www.apec.fr/faq.html?question=comment-ajouter-une-recherche-d-offres-a-l-alerte-e-mail) and [terms](https://www.apec.fr/infos-legales/infos-cgu.html), particularly linking and content capture restrictions.
-- Bayt: [official alert instructions](https://www.bayt.com/en/blog/32049/a-step-by-step-guide-to-creating-the-perfect-job-alert-on-bayt-com/) and [terms](https://www.bayt.com/en/pages/terms/).
-- GulfTalent: [alert registration](https://www.gulftalent.com/register/jobalert) and [terms](https://www.gulftalent.com/terms).
-- Adzuna: [API overview](https://developer.adzuna.com/overview) and [API terms](https://developer.adzuna.com/docs/terms_of_service).
+## Access decisions and technical limits
 
-Terms and availability can change. These references are a technical access review, not a representation that a provider has approved the project. Record written permissions and account-specific limits before activation.
+- Only published public jobs are used. Hidden Ashby postings and candidate/mailbox metadata are discarded.
+- Recruitee's public XML feeds are explicitly exempt from the Careers API token requirement announced for February 2027. Do not replace XML with an authenticated JSON endpoint without reviewing access.
+- Requests use fixed host/board allowlists, transparent identification, bounded pagination, a 6 MB streamed payload ceiling, and a deadline. Environment settings may choose reviewed boards only.
+- At most 20 jobs/provider and 100/run are retained. Subsequent searches prioritize unseen listings. Four runs/day do not make the selection exhaustive.
+- Nearby Paris locations preserve their actual city rather than being relabeled Paris. Dubai coverage comes from the configured employers, especially Accor, Ashby, and Greenhouse boards.
+- Contract, start, and duration are preserved only when supported. Full-time is not itself a permanent contract; minimum/range duration and ambiguous dates remain unknown.
+- Complete-snapshot absence checks may identify withdrawn listings. A provider failure, payload truncation, malformed row, or partial snapshot cannot prove expiry.
+- Original posting/application links and last check times remain attached. The app does not invent recruiter email addresses or submit to source portals.
+- Public availability does not guarantee unchanged terms forever. Review official documentation and employer/provider restrictions before expanding boards, republishing full datasets, or changing use.
 
-## Four daily runs
+## Optional sources considered
 
-A scheduled run can query an authorized API and process data already supplied through a permitted channel. It cannot force a source to deliver new email alerts. Display the last attempted collection and last successful collection separately. A failed/disabled source must not show a fresh successful search time.
+| Source | Access decision |
+| --- | --- |
+| Welcome to the Jungle | Optional permitted personal import/native alerts; no automated direct scraping implemented. [Terms](https://www.welcometothejungle.com/fr/pages/terms) |
+| APEC | Blocked until written permission covers intended capture, reuse, AI processing, and links. `APEC_PERMISSION_GRANTED=true` enables manual import only. [Terms](https://www.apec.fr/infos-legales/infos-cgu.html) |
+| Bayt | Optional permitted manual import/native alerts; no direct automated adapter. [Terms](https://www.bayt.com/en/pages/terms/) |
+| GulfTalent | Optional permitted manual import/native alerts; no direct automated adapter. [Terms](https://www.gulftalent.com/terms) |
+| Adzuna | Optional sixth API adapter. Requires developer credentials, confirmed licence/AI-processing rights, quotas, and attribution. France coverage is implemented; UAE coverage is not assumed. [API terms](https://developer.adzuna.com/docs/terms_of_service) |
 
-Manual import accepts the owner-provided URL/text; it is not a universal remote-page fetcher. Do not paste third-party content unless the intended personal processing and storage are permitted. APEC stays blocked without its required clearance.
+No optional/manual source is counted among the default five. Native alert frequency belongs to its provider; reading an inbox four times/day would not create four new searches. No mailbox-read ingestion pipeline is included. TheMuse's closed public API was excluded after an access failure, rather than represented as functioning.
 
-## Adzuna activation checklist
-
-1. Register an application under the owner's developer account.
-2. Validate France/Paris internship coverage with a real sample query.
-3. Review account quota, free evaluation restrictions, and ongoing personal-use pricing.
-4. Confirm attribution requirements and link behavior in the rendered UI.
-5. Confirm retention, caching, and Gemini-processing rights for the intended use.
-6. Enable the adapter only after these checks; blank credentials must leave it inactive.
-
-The implemented collection is bounded: up to seven preferred-role queries, the first 25 results per query, and a maximum of 50 unique listings per run. It queries Paris through the France API, does not exhaust all pages, and does not cover Dubai. API descriptions can be shortened. Do not invent start dates, full requirements, recruiter contacts, or original employer URLs absent from the response.
-
-## Alternatives
-
-[Jooble's official REST API](https://jooble.org/api/about) is a candidate replacement subject to access approval, Dubai/Paris coverage, licence, quota, and cost confirmation. Hosco is relevant to hospitality, but native alerts do not establish permission to scrape. France Travail is not a guaranteed available API: its [official catalogue](https://www.data.gouv.fr/dataservices/api-offres-demploi) currently reports the service as unavailable pending a distribution/reuse review.
-
-Third-party scraper services, robots.txt permissions, public page visibility, and browser network endpoints do not themselves establish permission for this use.
-
-## Completion criterion for five sources
-
-The five-source requirement remains outstanding until five providers each have a documented permitted access method, usable account credentials where needed, successful real-data validation, and an honest freshness description. Until then, report the implementation as an authorized API plus clearly labeled inactive/manual sources.
+See [deployment](DEPLOYMENT.md) for configuration and [publication record](DEPLOYMENT-RECORD.md) for actual persisted/scheduled execution evidence.

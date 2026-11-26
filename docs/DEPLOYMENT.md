@@ -1,152 +1,123 @@
 # Setup and deployment
 
-This guide publishes source to GitHub and the web app to Vercel. It does not grant third-party job-site permission, automatically purchase a plan, or silently activate email sending.
+Use accounts controlled by Nouhaila El Mouhadeb. This guide configures the implemented application; [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md) records what was actually verified. Do not infer account activation or live sends from a passing build.
 
-## 1. Accounts
+## 1. Accounts and secrets
 
-Use accounts controlled by Nouhaila El Mouhadeb:
-
-- GitHub for the private source repository.
-- Vercel for hosting and production environment variables.
-- Supabase for Auth, database, and private CV storage.
-- Google Cloud for Gmail OAuth and authenticated scheduling.
-- Billed Gemini API access for CV-based evaluation and writing.
-- An Adzuna developer account for the permitted job-search API.
-
-A personal single-user deployment does not authorize a public multi-user release. Review provider verification and privacy obligations before expansion.
-
-## 2. Install and configure local source
+Required: GitHub, Vercel, and Supabase. Gemini can use Vercel AI Gateway OIDC or a direct Google API key. Gmail sending requires a Google Cloud OAuth web client and the owner's consent. The five default public job feeds need no developer accounts or keys. Google Cloud Scheduler/Tasks are optional alternatives, not dependencies of the default native scheduler.
 
 ```sh
 npm ci
 cp .env.example .env.local
 ```
 
-Fill values in `.env.local` privately. Configure `APP_URL` as `http://localhost:3000` locally and the actual HTTPS deployment origin in production. Set `OWNER_EMAIL` to the exact owner login address.
+Keep local values in ignored `.env.local`; use encrypted Vercel environment variables in production. Set `APP_URL` to `http://localhost:3000` locally and the exact canonical HTTPS production origin when deployed. `OWNER_EMAIL` is the allowed login address; `OWNER_USER_ID` is its pre-created Supabase UUID. Do not place secrets in `NEXT_PUBLIC_*` variables.
 
-Environment variables beginning with `NEXT_PUBLIC_` are readable by browsers. Only the Supabase project URL and anon/publishable key belong there. Service-role keys, Gemini keys, OAuth secrets, and encryption keys are server-only.
+## 2. Supabase database and owner
 
-## 3. Supabase
+1. Create/link a Supabase project, including through Vercel Marketplace's Free integration if desired. Avoid creating a duplicate project when the integration already exists.
+2. Review and apply **001_initial.sql → 002_source_runs.sql → 003_native_cron.sql → 004_pending_evaluations.sql** from `supabase/migrations/`. Use normal Supabase migration tracking or an operator ledger; apply each once. Migration 001 creates tables/policies and is not a database reset or blindly repeatable script.
+3. Confirm RLS on private tables and `cv-documents` is a **private** bucket. Its 4 MB object limit matches the app parser.
+4. Pre-create the owner in Supabase Auth and configure `OWNER_EMAIL`/`OWNER_USER_ID`. The app's email flow uses `shouldCreateUser:false`. Disable public signups in Supabase's auth settings.
+5. Set the public URL/key and server service-role/secret key in Vercel. The native integration may provision these automatically. Modern publishable/secret key alternatives are supported; choose one valid key family rather than keeping stale placeholders.
+6. Set Supabase's Site URL and allowlisted callback URLs. The existing production values are in [OWNER-SETUP.md](OWNER-SETUP.md).
+7. Confirm email delivery for the owner. Supabase's default mail service has recipient/rate restrictions; configure a production mail provider when necessary. A generated auth link or configured key alone does not prove the user received a working login email.
 
-1. Create a project in the chosen region and choose the required plan.
-2. Apply `supabase/migrations/001_initial.sql` in the SQL editor. Review it before running.
-3. Confirm row-level security is enabled and the `cv-documents` storage bucket is private.
-4. Pre-create the owner authentication account in the Supabase dashboard. The app uses `shouldCreateUser: false`; it does not allow public account creation.
-5. Enable email sign-in and use appropriate transactional-email delivery for the production project.
-6. Add `http://localhost:3000/auth/callback` and the actual production `https://YOUR-VERCEL-ORIGIN/auth/callback` to the authentication redirect allowlist. Set the production site URL accordingly.
-7. Configure the Supabase URL, anon key, service-role key, owner email, and application URL in local and production settings.
+Production callback: `https://job-hunter-agent-for-nouhaila-el-mo.vercel.app/auth/callback`. Local callback: `http://localhost:3000/auth/callback`. Do not make the CV bucket public to fix an authentication issue. Back up stored objects separately from database records.
 
-Do not use a public bucket to simplify attachment delivery. Back up CV objects separately from database snapshots. Supabase Free can pause after inactivity; Pro avoids this specific pause policy but does not eliminate outages.
+## 3. Gemini transport
 
-## 4. Gemini
+Default deployment settings:
 
-Create a billed key and set `GEMINI_API_KEY`. Set `GEMINI_MODEL` to a supported model; the default is `gemini-2.5-flash`. Check current pricing, available quotas, and data-processing terms before use. Set provider budgets/alerts and quotas deliberately. The app has bounded batch/output limits but no monthly dollar/token spending cap; an alert alone does not stop billing.
-
-Uploading a CV does not automatically verify its facts. Review the extracted profile before requesting an evaluation or a cover letter. Gemini output is a draft and may require correction. Never present invented achievements as verified CV facts.
-
-## 5. Gmail OAuth
-
-1. Enable Gmail API in the owner's Google Cloud project.
-2. Configure the consent screen for a private personal application and register an OAuth **Web application** client.
-3. Request only `https://www.googleapis.com/auth/gmail.send` for application sending.
-4. Add the exact callback URL `http://localhost:3000/api/gmail/callback` locally and `https://YOUR-VERCEL-ORIGIN/api/gmail/callback` in production.
-5. Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` server-side.
-6. Generate `TOKEN_ENCRYPTION_KEY` as a random 32-byte base64 value using a trusted local secret tool. For example, run `openssl rand -base64 32` privately, then store the result only in ignored/provider secret settings. Do not paste it into source or support logs.
-7. Connect Gmail from the authenticated dashboard and approve Google's OAuth consent.
-
-Refresh tokens are encrypted with AES-256-GCM. Preserve the encryption key securely; changing it without a migration requires reconnecting Gmail. OAuth state is protected by a signed value and an HttpOnly cookie.
-
-External OAuth applications in Testing commonly have seven-day refresh-token expiration. Configure the enduring personal application appropriately for production. Google's personal-use exceptions and unverified-app warnings depend on audience/scopes; a broader release may require verification. Sending access does not permit reading alerts. Gmail inbox ingestion would require a separate restricted read scope and is not implemented here.
-
-Application approval is per message. Editing the recipient, subject, body, letter, or attachment set invalidates previous approval. An approval token is short-lived and one-use. Do not test a live send without explicit owner approval for the exact message.
-
-## 6. Job sources
-
-Review [source access](SOURCE-ACCESS.md). Obtain an Adzuna app ID/key, validate current rights and quota, then set both `ADZUNA_ENABLED=true` and `ADZUNA_LICENSE_CONFIRMED=true`. Keep `APEC_PERMISSION_GRANTED=false` until the required permission is documented; setting it true enables permitted manual import only, not crawling. No source adapter bypasses login, robots, CAPTCHA, or site restrictions.
-
-At most four API collection runs per day is different from four fresh native-alert deliveries. This release has no automated inbox-alert pipeline and must not be presented as five live search integrations.
-
-## 7. GitHub publication
-
-Review `.gitignore`, confirm no CV or `.env` file is tracked, run checks, and create descriptive commits. Then:
-
-```sh
-gh auth login
-./scripts/publish-github.sh
+```text
+GEMINI_PROVIDER=vercel
+GEMINI_MODEL=gemini-3.1-flash-lite
 ```
 
-The helper requires a clean committed working tree and creates the exact private repository name. It will not overwrite an unrelated `origin`. If the professor needs access, invite that account using GitHub's access controls rather than making sensitive material public.
+The Gateway identifier becomes `google/gemini-3.1-flash-lite`. On Vercel, request-time OIDC supplies short-lived identity using `@vercel/oidc`; no Google provider key is needed for that transport. Model eligibility and available Gateway credits are still required. Free credits are conditional and may require account/payment verification. Do not enable purchases or auto top-up without the owner's decision.
 
-## 8. Vercel deployment
+For local/CI Gateway access, configure an appropriate Gateway credential privately. Alternatively set `GEMINI_PROVIDER=google` and `GEMINI_API_KEY` for direct Google access, with applicable billing, quotas, and CV data-processing terms. Direct Google spend is outside a Vercel Gateway project budget. Unsupported models or provider errors do not trigger an unannounced paid fallback.
+
+A $1/month Vercel project budget was configured for this pilot; it is not a credit purchase or an absolute guarantee against a crossing-request overrun. Preserve appropriate controls if changing providers. Use Settings → **Test AI connection** while authenticated: it sends a small synthetic readiness request without CV/job content. Configuration checks alone intentionally do not claim live success.
+
+Review/verify CV facts before assessment or drafting. Missing review, unavailable credits, and configuration failures block the durable evaluation queue instead of creating scores. Resume blocked work explicitly after resolving the cause.
+
+## 4. Gmail OAuth
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/), choose/create the owner's project, and enable **Gmail API** under APIs & Services →Library.
+2. Configure Google Auth Platform/OAuth consent for a personal application branded **Job Hunter Agent for Nouhaila El Mouhadeb**. If using External →Testing, add the owner's Google account as a test user.
+3. Create an OAuth client of type **Web application**. Name it for this project.
+4. Add the canonical authorized JavaScript origin and exact redirect URI:
+
+   ```text
+   Origin: https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
+   Redirect: https://job-hunter-agent-for-nouhaila-el-mo.vercel.app/api/gmail/callback
+   ```
+
+5. Save `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` in Vercel's encrypted project environment settings. Do not paste their values into chat, source, Trello, or logs. Redeploy after changes.
+6. Configure/preserve `TOKEN_ENCRYPTION_KEY`: random 32 bytes encoded as base64. Generate privately with a trusted secret tool, for example `openssl rand -base64 32`, and store only in provider/ignored local secrets.
+7. Sign into the application as the owner, choose **Connect Gmail**, and review Google's consent. The application requests only `https://www.googleapis.com/auth/gmail.send`, with offline consent for token refresh.
+
+The encryption key protects refresh tokens with AES-256-GCM. Replacing it without migrating existing credentials requires reconnecting Gmail. Testing-mode refresh tokens may expire after seven days. An enduring production/personal configuration and any Google verification requirements depend on audience/scopes. Do not expand into a public multi-user Gmail app without reviewing those rules.
+
+Gmail sending does not read an inbox or ingest job alerts. Every application requires a separate exact approval; never test a real send without the owner's explicit approval of recipient, contents, and attachments.
+
+## 5. Five public feeds
+
+Default feeds are enabled from the reviewed registry, without job-data keys. Do not set board environment variables to empty strings unless intentionally disabling that provider. Optional values select allowlisted boards only; arbitrary URLs are rejected. Review [SOURCE-ACCESS.md](SOURCE-ACCESS.md) before changing coverage.
+
+Adzuna is optional and disabled until credentials, rights, quotas, retention, AI processing, and attribution are confirmed. Keep APEC blocked until written permission is documented. These optional sources do not replace the default five or imply inbox automation.
+
+## 6. Publish and deploy
 
 ```sh
+npm run typecheck
+npm test
+npm run build
+npm run test:e2e
+gh auth login
+./scripts/publish-github.sh
 npx vercel@latest login
 ./scripts/deploy-vercel.sh
 ```
 
-Choose the owner's account and link/create the project. Configure server secrets in Vercel's project settings for the intended environments. Set the final canonical `APP_URL`, update both Supabase and Google redirect allowlists, and redeploy after configuration changes.
+The helpers expect reviewed committed changes, use the exact repository/project name, and avoid overwriting an unrelated origin. GitHub is private by default. Grant professor access deliberately; no collaborator invitation is implied by publication.
 
-Verify that the actual production URL loads and private APIs require authentication. A deployment without service credentials may show the demonstration dashboard but is not a connected autonomous assistant. Do not copy a guessed URL into Trello.
+Configure production environment variables before live operations. Redeploy after changing variables. Preserve the public canonical alias and protection on preview/deployment-specific URLs. Private application routes additionally require owner authentication.
 
-Vercel Hobby can be appropriate for eligible personal use within its limits. Use the external scheduler below rather than assuming all native scheduling plans meet the timing requirement. If stronger platform limits are needed, Vercel Pro adds a separate charge.
+The existing deployment was published through authenticated Vercel source uploads. That does not automatically connect future GitHub commits to deployment; either continue explicit deploys or connect Git integration deliberately.
 
-## 9. Scheduled collection
+## 7. Install native server scheduling
 
-The collector exposes `POST /api/search/scheduled`. It verifies the Google OIDC token audience and allowed service-account identity. Configure `SCHEDULER_AUDIENCE` and `SCHEDULER_SERVICE_ACCOUNT_EMAIL` to match the actual job.
-
-After production configuration is ready and the owner has signed in at least once, authenticate `gcloud` with the owner's account. The caller needs permission to create the dedicated service account and act as that identity. Run the reviewed script with nonsecret project settings:
+Apply all four SQL migrations and deploy the signed routes with the same random `SUPABASE_CRON_SECRET` stored as a Vercel server secret. Then run the reviewed operator command with privately injected environment variables:
 
 ```sh
-GCP_PROJECT_ID="your-billed-project" \
-APP_URL="https://your-actual-vercel-origin" \
-SCHEDULER_REGION="europe-west1" \
-./scripts/setup-scheduler.sh
+node --env-file=/secure/path/.env.local scripts/setup-supabase-cron.mjs
 ```
 
-This command creates or updates an **active** scheduled job. It prints the expected audience and service-account email; copy those nonsecret values into the corresponding Vercel environment settings and redeploy. Configure the expected values in advance where possible. The script does not assign broad administrator roles, and missing IAM rights must be resolved deliberately in the owner's project.
+Required operator variables: `POSTGRES_URL_NON_POOLING` (or reachable `POSTGRES_URL`), canonical `APP_URL`, and `SUPABASE_CRON_SECRET`. Never place the connection string or secret on a public command line or commit it. The database operator must be able to connect with certificate-verified TLS. The runtime does not need a database-operator password for ordinary web requests.
 
-The intended schedule is:
+The installer stores the secret encrypted in Vault and installs:
 
-```text
-cron:     0 8,12,16,20 * * *
-timezone: Europe/Paris
-```
+- `job-hunter-paris-search`: hourly UTC tick, SQL guard dispatching only 08:00/12:00/16:00/20:00 **Europe/Paris**.
+- `job-hunter-pending-evaluations`: minute tick that dispatches only eligible queued work with a verified CV.
 
-Cloud Scheduler requires a billing-enabled Google Cloud project. Its first three jobs per billing account are normally free; otherwise pricing is $0.10 per job per month, not per execution. Confirm current prices. A scheduled trigger is not a guarantee of completion at the exact minute.
+Requests are signed for exact origin/path/time/nonce/slot. Web identities, including `service_role`, cannot invoke the private operator installer/signing functions. The app verifies freshness, replay receipts, and atomic time slots before collection. Paris daylight-saving changes are handled by the explicit IANA timezone.
 
-After activation, verify a production execution with the browser closed, check its recorded slot, and confirm an invalid service identity is rejected. Do not activate a real recurring job before the production configuration and source licence are ready.
+Installer success means the jobs were registered. It does **not** prove an HTTP request completed. `pg_net` starts queued HTTP after transaction commit: verify cron execution details, HTTP response status, actual parent/per-source search history, and stored real jobs. Close the dashboard during a scheduled acceptance check.
 
-## 10. Optional automatic evaluation queue
+The durable queue claims at most 5 jobs/batch with 2 concurrent Gemini calls, bounded retry/backoff, and leases. CV/preference changes requeue jobs and invalidate stale scores. Credit/configuration failures become blocked until reviewed; no synthetic score is inserted.
 
-Cloud Tasks can queue evaluations after collection so that each verified-CV assessment runs independently of the collection request. Without queue configuration, collection remains available but evaluation must be requested on demand; do not report unattended evaluation as active.
+Supabase Free has smaller quotas and can pause for inactivity. Recurring calls do not constitute a contractual uptime guarantee. Vercel function, provider quota, and database outages can delay a run; actual history is the evidence of completion.
 
-Set `GOOGLE_CLOUD_PROJECT`, `CLOUD_TASKS_LOCATION`, `CLOUD_TASKS_QUEUE`, `TASKS_SERVICE_ACCOUNT_EMAIL`, and `TASKS_AUDIENCE` to match the actual queue and HTTP evaluation endpoint. `TASKS_AUDIENCE` is the full production URL `https://YOUR-VERCEL-ORIGIN/api/search/evaluate`.
+## 8. Optional Google Cloud alternative
 
-The Vercel worker needs dedicated Google Cloud credentials through `GCP_SERVICE_ACCOUNT_JSON`, stored only as an encrypted server environment secret. Never commit the account JSON or include it in logs. Grant only queue-enqueue permission and the necessary service-account impersonation permission for the dedicated task invocation identity. Do not grant project-wide Owner or Editor merely to simplify deployment. Review the implemented queue helper's expected credential format and confirm the configured project/region before enabling it.
+Existing `scripts/setup-scheduler.sh` and `scripts/setup-task-queue.sh` retain a separate OIDC-authenticated Google path. They require a billing-enabled project, narrowly scoped identities, correct audiences, and privately managed enqueuer credentials. Do not enable duplicate triggers unintentionally. Native Supabase does not require these variables.
 
-The repository includes `scripts/setup-task-queue.sh`. It creates a queue with bounded concurrency/retries and a dedicated signer identity. Use an existing dedicated enqueuer service account; the script does not generate or print private keys:
+Cloud Scheduler's free first-three-job allowance and Cloud Tasks free tiers are subject to current Google pricing/quotas. Neither script grants broad project Owner/Editor roles or authorizes application sends.
 
-```sh
-GCP_PROJECT_ID="your-billed-project" \
-APP_URL="https://your-actual-vercel-origin" \
-ENQUEUER_SERVICE_ACCOUNT_EMAIL="your-enqueuer@your-billed-project.iam.gserviceaccount.com" \
-./scripts/setup-task-queue.sh
-```
+## 9. Acceptance and retention
 
-The enqueuer credential accepts JSON text in `GCP_SERVICE_ACCOUNT_JSON`, including whitespace/newlines. The setup script grants `roles/cloudtasks.enqueuer` and `roles/iam.serviceAccountUser` on the dedicated signer identity, rather than granting project-wide administration. Copy its printed nonsecret queue settings to Vercel, provision the credential privately, and redeploy.
+Use [TESTING.md](TESTING.md) and record connected-provider results separately. Verify public preview privacy, owner CV upload/download, current-version evaluations, source failures, saved statuses, queue blocking/resumption, and actual scheduled completion. A live send needs an independently approved test message; no blanket deployment approval authorizes one.
 
-New listings and changed primary-source descriptions can be queued. CV/preference changes require on-demand reevaluation of existing jobs. Tasks skipped because a verified CV is missing must also be evaluated after CV verification. Cached results are version-sensitive.
-
-Use a separate task service identity for authenticated evaluation requests. The evaluation endpoint must verify OIDC audience and service identity and must not expose sending or approval operations. Live queue operation remains unverified until a real task is recorded as completed. Confirm current Cloud Tasks charges and quotas; its free allowance is not a guarantee of zero total Google Cloud cost.
-
-## 11. Operational acceptance
-
-Run the offline and browser checks in [testing](TESTING.md). Record live integrations separately, including untested ones. Inspect search history after a provider outage and confirm that errors remain visible. Verify a document backup and restore process before relying on uploaded CV storage.
-
-Use [the Trello template](TRELLO-SUBMISSION.md) only after replacing pending URLs and test claims with actual evidence. Never include API keys, OAuth tokens, CVs, or email contents in a public card.
-
-## Data removal and retention
-
-No automatic retention job or self-service CV deletion endpoint is included. Original files and their reviewed version records remain in the private project until the owner removes them. Gmail disconnect removes the local token and attempts provider revocation; if provider revocation fails, the response instructs the owner to revoke the app in Google account settings.
-
-For complete manual removal, disconnect Gmail first, then remove owner application drafts/approvals and CV database records through the authorized Supabase dashboard, and separately delete the corresponding `cv-documents` objects. Multiple reviewed CV versions can reference the same original object; check all references before removing a single object. Database cascades do not delete storage objects. Review saved backups and provider retention separately. Do not delete an attachment while an application is in `sending` or an unresolved `uncertain` state.
+Delete unreferenced CV originals and their metadata versions from the private profile. Referenced attachments are protected against accidental deletion; broader account/application erasure needs deliberate operator cleanup. Disconnect Gmail to remove stored credentials. Keep private CV files, token material, and application contents out of Git and public Trello attachments.

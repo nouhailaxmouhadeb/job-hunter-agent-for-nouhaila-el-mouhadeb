@@ -1,62 +1,48 @@
 # Nouhaila El Mouhadeb — Job Hunter Agent
 
-Section 4 of the professor’s **Job Hunter AI Agent Challenge** requires submission on the **designated Trello card**. Do not create a separate card as the submission.
+Section 4 of the professor's **Job Hunter AI Agent Challenge** requires the two links and the full student name on the **designated Trello card**:
 
-1. Paste **both the GitHub repository link and the Vercel live URL into the comments area of that designated card**, together with your full name: **Nouhaila El Mouhadeb**.
-2. Alternatively, attach the two links to that same card, with attachment names that clearly include your full name, for example `Nouhaila El Mouhadeb — GitHub` and `Nouhaila El Mouhadeb — Vercel`.
+1. Paste the GitHub and Vercel URLs into that card's **comments**, together with **Nouhaila El Mouhadeb**.
+2. Or attach both links to the same card and label them `Nouhaila El Mouhadeb — GitHub` and `Nouhaila El Mouhadeb — Vercel`.
 
-Naming the student is required for full credit. Both exact links are below. The live deployment currently presents a demonstration; retain the honest status below. The GitHub repository is private, so the professor must have repository access to review the code; no collaborator invitation has been sent.
+Do not create a separate submission card. The GitHub repository is private: arrange professor access separately. No collaborator invitation has been sent.
 
-**Project:** Job Hunter Agent for Nouhaila El Mouhadeb
+## Comment template
 
-**Student:** Nouhaila El Mouhadeb
-
-**Application URL:** https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
-
-**GitHub repository:** https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb (private)
-
-**Deployed application source:** `70ce2f2ea70cc01d348f07e968b072e4505f4f57` (documentation may have later commits).
-
-## Comment to paste into the designated card
+Retain the actual activation status; update it only after the relevant live checks are recorded in [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md).
 
 ```text
-Nouhaila El Mouhadeb
-Job Hunter Agent for Nouhaila El Mouhadeb
+Nouhaila El Mouhadeb — Job Hunter Agent
 
-GitHub: https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb
-Vercel: https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
+GitHub : https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb
+Vercel : https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
 
-Status: published demonstration. Fictional sample listings are labeled;
-real CV, Gemini, Gmail, and scheduled job sources are not activated.
-The GitHub repository is private; the professor needs access to review it.
+Projet : assistant personnel de recherche de stage, avec tableau de bord,
+CV PDF/DOCX, cinq adaptateurs de flux publics, évaluations Gemini,
+préparation de candidatures et validation explicite avant envoi Gmail.
+
+État : application publiée en démonstration ; nouveau code des intégrations
+réalisé sur GitHub et cinq sources publiques vérifiées séparément.
+Les réglages d'authentification, la validation du CV, l'accès réel à Gemini,
+le consentement Gmail et l'exécution planifiée doivent être vérifiés avant
+de déclarer le parcours entièrement actif. Les données de démonstration
+restent identifiées. Aucun envoi réel de candidature n'a été effectué.
+
+Le dépôt GitHub est privé : accès du professeur à prévoir.
 ```
 
-If using attachments instead of a comment, attach both exact links and label each with **Nouhaila El Mouhadeb**.
+## What the project does
 
-## Purpose
+It targets a six-month internship with Dubai preferred and Paris second, prioritizing CRM, lifecycle/email marketing, customer analytics, digital marketing, paid media, and UX. Priority sectors are luxury, hospitality, beauty, and premium retail. The availability discrepancy between the initial preference and supplied CV requires owner resolution; qualifications come only from reviewed source CV facts.
 
-A private assistant for a six-month internship beginning in January 2027, with Dubai preferred over Paris. It prioritizes CRM, lifecycle/email marketing, customer analytics, digital marketing, paid media, and UX in luxury, hospitality, beauty, and premium retail. The uploaded and reviewed CV supplies verified qualifications.
+Five automatic providers use documented public employer feeds: Lever, Ashby, Greenhouse, SmartRecruiters, and Recruitee XML. Coverage is curated rather than exhaustive. The server schedule is 08:00, 12:00, 16:00, 20:00 Europe/Paris once installed and verified. Source links, last checks, unknown details, and confirmed conflicts are displayed separately. No recruiter email is invented, and external portals receive a link and prepared materials.
 
-## Implemented workflow — connected services required
+## Evidence to retain
 
-- CV upload and extracted-fact review.
-- Job discovery/import, filtering, evaluation explanations, and saved/application states.
-- Transparent 1–10 compatibility scoring with missing information separated from confirmed conflicts.
-- English/French application preparation and editable materials.
-- Gmail send-only connection with explicit approval for every application.
-- Server-side scheduling at 08:00, 12:00, 16:00, and 20:00 Europe/Paris, once the scheduled integration is activated.
+- Source and setup documentation: professional README, `.env.example` without secrets, ordered SQL migrations, publishing/deployment commands, and descriptive Git history.
+- Five providers verified live on 26 November 2026; stored/scheduled search evidence is recorded separately.
+- 85 unit tests and TypeScript passed in the current source review; use the release record for production/build/browser results.
+- Supabase Free installed and a $1/month Gateway project budget configured; account/model credit availability and real completion require their own evidence. No credit purchase or auto top-up is implied.
+- Gmail OAuth/client consent and every actual application approval belong to the owner.
 
-## Honest status at submission
-
-- **Demo versus real results:** The published dashboard uses clearly labeled fictional companies and illustrative evaluations. No real job search or CV-based Gemini evaluation has run.
-- **Live services connected:** Vercel production hosting on Hobby. Supabase, Gemini, Gmail and job-source credentials are not configured.
-- **Scheduled execution verified:** Not activated; server scheduler setup remains pending cloud credentials and authorized job sources.
-- **Tests completed locally:** 39 unit tests passed; 19 browser cases passed against the public Vercel deployment and 1 duplicate viewport sweep skipped; production build and TypeScript passed; production dependency audit reported 0 vulnerabilities. Connected live services remain unverified.
-- **Known limits:** Only Adzuna has a direct API adapter; other sources remain inactive/manual until permission and ingestion are resolved. Five automated direct searches are not currently delivered. APEC requires clearance. Legacy DOC and scanned PDFs need conversion/OCR outside the standard parser.
-- **Costs:** Vercel Hobby for this demonstration, within the free plan limits. No paid database, AI, job-data or scheduler service was activated by this publication.
-
-## Documentation
-
-The repository contains setup/deployment instructions, a secret-free `.env.example`, architecture notes, source access decisions, test procedures, and publishing scripts.
-
-Do not put an owner's CV, OAuth credentials, recruiter contact data, or private application materials into a public Trello attachment. The repository is private. Arrange professor access separately if needed; no invitation has been performed.
+Do not attach the CV, token material, recruiter contact data, private evaluations, or application drafts to a public Trello card. The teacher's two-link submission requirement is separate from the application's privacy controls.

@@ -1,8 +1,8 @@
-# Verification
+# Testing and acceptance evidence
 
-Tests are separated into offline code checks, browser interaction checks, and live integration checks. Passing one category does not prove the others. No fixture should be reported as a real job result.
+Offline tests verify implementation. Live provider requests, database persistence, scheduled executions, and approved Gmail sends are distinct checks. Synthetic CVs and demo fixtures are never presented as Nouhaila's qualifications or live jobs.
 
-## Local commands
+## Commands
 
 ```sh
 npm ci
@@ -12,87 +12,56 @@ npm run build
 npm run test:e2e
 ```
 
-For a missing browser runtime, install a compatible Playwright Chromium using the project's runner, then rerun the browser suite. If the `tsx` CLI cannot create its IPC socket in a restricted sandbox, the equivalent unit-test invocation is `node --import tsx --test --test-isolation=none tests/*.test.ts`. The `check` script runs type checking, unit tests, and a production build. CI runs the same offline checks without secrets.
+Unit tests use `node --import tsx --test --test-isolation=none tests/*.test.ts`. Browser tests need a Playwright-compatible Chromium installation. Local Linux may use `/usr/bin/chromium`; CI should install the configured browser. A remote execution environment may need its supplied HTTPS proxy and CA; keep certificate verification enabled.
 
-## Offline coverage
+## Source review — 26 November 2026
 
-Use meaningful cases for:
+- **85 unit tests, TypeScript, and the optimized production build passed** after the five-source/native-queue/AI-provider review.
+- Tests cover real synthetic PDF/DOCX extraction, unsupported fact rejection, qualified skills, dates/durations, deduplication, scoring, current-version visibility, public-data projection, bounded source transport, queue leases/retries/blocked states, HMAC replay protection, Paris DST, and exact application approvals.
+- New browser tests use synthetic public/owner API responses to check that signed-out visitors do not request private APIs, cannot open CV/saved/application data, and never receive fictional fallback jobs after a live feed error. They also cover visible blocked-queue states and persistence errors.
+- The current browser review passed **21 cases**, with one intentional duplicated viewport skip. It includes public/owner synthetic API states and existing demo regressions; it does not prove connected Supabase, Gemini, Gmail, or cron operation.
 
-- Scoring: missing information versus a confirmed conflict, hard-conflict caps, evidence coverage, and deterministic totals.
-- Deduplication: tracking parameters, distinct requisitions, and differing locations.
-- Scheduling: Paris winter/summer offsets, date boundaries, and duplicate slots.
-- Approval: edited contents invalidate approval; expiration and one-use behavior prevent replay.
-- Input handling: malformed documents/URLs, excessive lengths, unsupported file types, and missing configuration.
+GitHub Actions run [45888044748](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/45888044748) succeeded for source commit `6d26fa2`: TypeScript, all 85 unit tests, optimized build, and the full browser suite. It verifies the source implementation; it does not activate the hosted backend.
 
-Test fixtures must be synthetic and contain no CV, credentials, or recruiter information.
+## Live public-source validation
 
-## Browser acceptance
+On 26 November 2026 at approximately 19:51 UTC, all configured boards completed without HTTP errors:
 
-Verify the dashboard at desktop and mobile widths, including:
+| Source | Public records | Preliminary role/location matches |
+| --- | ---: | ---: |
+| Lever | 41 | 7 |
+| Ashby | 297 | 40 |
+| Greenhouse | 326 | 19 |
+| SmartRecruiters | 363 | 26 |
+| Recruitee XML | 52 | 10 |
 
-1. Navigation, job filters, and a result-empty state.
-2. Job details, explanation, uncertainty labels, and source attribution.
-3. Saved jobs and application status changes.
-4. Preferences edits and persistence behavior.
-5. Explicit demo labels and disconnected-service states.
-6. CV upload/verification when private authentication is configured.
-7. Application editing, approval invalidation, and prevention of unapproved sending.
-8. Keyboard access, focus visibility, dialog dismissal, and no horizontal mobile overflow.
+Run the validator without a CV or database write:
 
-A browser test must never click a real send action using a live Gmail account.
+```sh
+node --import tsx scripts/validate-sources.ts
+```
 
-## Live acceptance checklist — requires owner accounts
+In a managed environment, use its inherited proxy/CA configuration (Node 24 may require `NODE_USE_ENV_PROXY=1`). A network-path failure is not itself a provider-permission conclusion. These feeds are curated employer boards and counts can change. Matches are not Gemini scores, stored jobs, or proven internship compatibility.
 
-| Integration | Evidence required |
+## Connected acceptance checklist
+
+| Flow | Required evidence |
 | --- | --- |
-| Supabase | Owner-only sign-in, another identity rejected, RLS active, private object access denied anonymously |
-| CV | A real owner-supplied PDF/DOCX extracts correctly, facts reviewed, original object preserved |
-| Adzuna | Authorized real query, correct attribution and source URL, no fixture substitution |
-| Gemini | Verified CV and live posting return evidence-grounded assessment; no unsupported achievements |
-| Gmail | OAuth connection succeeds and can be disconnected; a separately approved controlled test message is sent once |
-| Scheduler | Authenticated service invocation succeeds while dashboard is closed; invalid identity rejected; slot recorded once |
-| Deployment | Production URL loads, private API access requires auth, configured secrets are absent from client code |
+| Public preview | Real source metadata, original links, source times; no CV/evaluation/owner/draft fields; configured errors remain errors |
+| Private API | Anonymous 401, wrong-owner 403, owner-only CV download and operations, private/no-store responses |
+| CV | Actual PDF/DOCX parsed faithfully, original stored privately, reviewed exact excerpts retained, failed parsing never fabricates facts |
+| Evaluation | Successful real Gemini call, evidence-supported score, qualified skill levels, unknowns separate from conflicts, current CV/preferences/model provenance |
+| Queue | Real pending work claimed and completed; credits/review failures visibly blocked; no endless retry or fabricated score |
+| Source persistence | Real parent/per-source histories, duplicate protection, failures preserve prior jobs, trustworthy expiry checks |
+| Schedule | Both installed cron jobs, authenticated HTTP completion and actual search history while dashboard closed; correct Paris slot |
+| Drafts | English/French materials use verified facts and omit disputed availability; original CV remains unchanged |
+| Gmail | Owner OAuth consent, encrypted refresh token, exact reviewed recipient/content/attachments and separately approved live test |
+| GitHub/Vercel | Actual repository/deployment URLs, reviewed source commit, successful production build, public alias and protected private data |
 
-Also simulate provider rate limits/timeouts. Partial failures must remain visible and must not erase successful source data. Missing search results must not automatically expire a listing.
+Never send a real application as an automated test. A prepared draft, approval UI test, generated OAuth link, cron request ID, or configured API key does not prove a live send/execution succeeded. No live application email has been sent by this implementation session.
 
-## Verification record
+## Historical published demonstration
 
-The final handoff should record the commands actually run, their result, the tested deployment URL and revision, and any untested live integrations. This document is a procedure, not a claim that all checks have passed.
+The 21 November 2026 production demo passed 19 desktop/mobile browser cases with one intentional duplicated viewport skip. The earlier local suite contained 39 unit tests; screenshots under `docs/screenshots/` show fictional demo data. These historical checks remain useful but do not describe the current backend's activation. The earlier dependency audit reported zero known production vulnerabilities at that time; it is a point-in-time result, not a permanent guarantee.
 
-Recorded on 20 November 2026:
-
-| Check | Result |
-| --- | --- |
-| `npm test` using Node 24 and `--test-isolation=none` | 39 tests passed, zero failed, zero skipped |
-| TypeScript check and production build | Passed in the preparation workspace |
-| `npm audit --omit=dev --audit-level=high` | 0 known production dependency vulnerabilities reported |
-| Browser interaction QA | In progress; record actual outcomes separately |
-| Live Supabase, owner CV, Gemini, Gmail, Adzuna, Scheduler/Tasks | Not verified; owner credentials and service setup required |
-| GitHub/Vercel publication | Pending account connection and actual deployment |
-
-The audit checked the current lockfile against npm's advisory service. It is a point-in-time dependency result, not a guarantee of application security. The equivalent direct unit-test command includes `--test-isolation=none` so the actual subtests run in this restricted execution environment.
-
-No live application email was sent. Production URLs must be filled after actual deployment.
-
-
-## Verified local handoff — 20 November 2026
-
-- `npm run check`: passed TypeScript, all **39 unit tests**, and the optimized production build.
-- Browser suite: **19 passed, 1 intentionally skipped**. The skipped mobile case duplicates the desktop-driven 320/768/1024/1440px viewport sweep.
-- The browser suite covers the disconnected demonstration, filters, persistent saved jobs/preferences, detail focus trapping, application/CV demo guards, source/schedule states, and private API cache/auth checks. It does not prove configured Supabase, Gemini, Gmail, or cloud jobs work in production.
-- Final desktop/mobile screenshots are under `docs/screenshots/`; a separate two-case screenshot smoke passed after hiding the development indicator.
-- Production dependency audit: **0 known vulnerabilities** reported by `npm audit --omit=dev --audit-level=high`.
-- `bash -n scripts/*.sh`: passed.
-- Synthetic PDF/DOCX fixtures are test documents, not Nouhaila’s CV.
-- Posting metadata tests preserve month/day precision and keep ambiguous dates/durations unknown.
-- Live CV parsing through authenticated storage, proposal generation/approval, Gemini scoring, Gmail OAuth/send, Adzuna access, SQL/RLS execution, cloud queue/scheduler, and GitHub/Vercel publication still require account setup and live verification. No real email was sent.
-
-The final browser rerun also passed against the optimized production server: 19 passed, 1 intentional duplicate skip, in 34.7 seconds. The tested source includes conservative posting-detail extraction and editable/approvable CV proposals; provider-dependent proposal generation still requires live credentials.
-
-## Public Vercel verification — 21 November 2026
-
-The deployed production demonstration at https://job-hunter-agent-for-nouhaila-el-mo.vercel.app passed the same browser suite: **19 passed, 1 intentional duplicate viewport skip, in 33.3 seconds**. Anonymous navigation, filters, saved state, job details, mobile widths, CV/send demo guards, and private API response behavior were verified on the public host.
-
-The managed test environment required its configured HTTPS proxy and provided CA in Chromium's trusted certificate store. TLS verification remained enabled. An initial browser attempt failed because that environment configuration was missing; it did not reach the application. After configuring the environment, the full public-host suite passed without an application code change.
-
-This verifies the published demonstration. It does not verify activated Supabase, Gemini, Gmail, job-source accounts or scheduled jobs, which remain unconfigured.
+See [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md) for the current deployment and connected-service evidence.

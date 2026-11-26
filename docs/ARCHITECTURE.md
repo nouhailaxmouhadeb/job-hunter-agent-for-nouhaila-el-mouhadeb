@@ -1,95 +1,81 @@
 # Architecture
 
-The system is a private assistant for Nouhaila El Mouhadeb. It can collect and evaluate opportunities unattended when its server integrations are configured, but it cannot approve or send applications unattended.
+The single-owner assistant collects and evaluates postings unattended after configuration. It never approves or sends applications unattended.
 
 ```mermaid
 flowchart LR
-    Owner[Authenticated owner] --> Web[Next.js dashboard / Vercel]
-    Scheduler[Google Cloud Scheduler\nEurope/Paris] -->|Verified OIDC identity| Collect[Collection endpoint]
-    Collect --> Adzuna[Official Adzuna API]
-    Collect --> DB[(Supabase PostgreSQL)]
-    Collect --> Queue[Optional Cloud Tasks queue]
-    Queue --> Eval[Authenticated evaluation endpoint]
-    Eval --> Gemini
-    Owner -->|Permitted posting material| Import[Manual import]
-    Import --> DB
-    Web --> DB
-    Web --> Files[Private CV storage]
-    Web --> Gemini[Gemini evaluation and letters]
-    Owner --> Review[Exact message and attachment review]
-    Review --> Approval[One-use approval]
-    Approval --> Send[Gmail send-only API]
+  Owner[Authenticated Nouhaila] --> Web[Next.js / Vercel]
+  Public[Anonymous visitor] --> Preview[Public posting metadata only]
+  Preview --> DB[(Supabase PostgreSQL / RLS)]
+  Cron[Supabase Cron UTC tick] --> Guard[Europe/Paris hour guard]
+  Guard -->|Vault HMAC + nonce| Collect[Scheduled collector]
+  Collect --> Feeds[Five documented public employer feeds]
+  Collect --> DB
+  Collect --> Queue[Durable pending evaluations]
+  Queue --> Worker[Signed minute worker / bounded batches]
+  Worker --> Gemini[Gemini / Gateway OIDC or Google key]
+  Worker --> DB
+  Web --> DB
+  Web --> CV[Private immutable CV originals]
+  Owner --> Review[Exact application review]
+  Review --> Approval[One-use content approval]
+  Approval --> Gmail[Gmail send-only API]
 ```
 
-## Components and state
+## State and trust boundaries
 
-- **Next.js/TypeScript:** dashboard, authenticated API routes, document parsing, and provider adapters.
-- **Supabase Auth:** allowlisted owner sign-in. There is no open registration flow.
-- **PostgreSQL:** durable records for preferences, jobs, saved statuses, CV versions, evaluations, drafts, approvals, encrypted OAuth tokens, and search history.
-- **Private storage:** original CV objects under owner-specific paths, accessed only through authorized server operations or short-lived signed URLs.
-- **Gemini:** structured extraction/evaluation and writing based on verified CV facts. The application calculates the score from evidence; the model does not decide whether to send anything.
-- **Google Cloud Scheduler:** four scheduled invocations per Paris calendar day, independent of a running browser.
-- **Cloud Tasks, when configured:** durable per-job evaluation requests. Without this optional queue, collection and on-demand evaluation are separate operations.
-- **Gmail OAuth:** send-only access with an encrypted refresh token. Drafts live in the application, so Gmail compose/modify permission is unnecessary.
+- **Next.js:** dashboard, owner-only routes, PDF/DOCX parsing, source adapters, drafts, and approved sending.
+- **Supabase Auth:** pre-created owner, allowlisted email, no application registration flow. Disable provider signups as part of setup.
+- **PostgreSQL:** preferences, normalized jobs, source provenance, CV versions, saved states, drafts, approvals, encrypted credentials, history, pending evaluations, and nonce receipts.
+- **Private object storage:** original CVs under owner/version paths. No source document belongs in Git, public discovery, or demo fixtures.
+- **Gemini:** evidence-based structured assessments and draft writing. The deterministic rubric computes scores; AI has no sending tool.
+- **Public preview:** explicitly projects original job fields. It strips CV-derived evaluations, owner identity, notes, saved decisions, drafts, and attachment information. It does not fall back to fictional jobs after a configured backend error.
 
-The SQL migration in `supabase/migrations/` defines the concrete schema. Source data is stored with its owner, provenance, source URL when permitted, content fingerprint, and collection time. User status is separate from source status.
-
-## Key data relationships
+Migrations `001_initial.sql` through `004_pending_evaluations.sql` are ordered and should be applied once with migration tracking. The first migration is intentionally not a blindly repeatable reset.
 
 | Entity | Purpose |
 | --- | --- |
-| `preferences` | Ordered locations, target roles/sectors, date, duration, language, score threshold |
-| `cvs` | Original object path, extracted text, reviewed facts, verification state |
-| `jobs` | Normalized listing data, evaluation, canonical key, content hash |
-| `saved_jobs` | Saved/preparing/applied/interviewing/rejected/offer state |
-| `search_runs` | Durable source attempts, counters, errors, scheduling slot |
-| `applications` | Editable letter, email fields, attachment references, send state |
-| `approvals` | Content hash and one-use authorization for an application |
-| `oauth_tokens` | Encrypted provider credential material |
+| `preferences` | Ordered locations, target roles/sectors, availability, duration, language, threshold |
+| `cvs` | Immutable original reference, extracted text, reviewable facts, verification state |
+| `jobs` | Public posting data, private evaluation, canonical key, content fingerprint |
+| `saved_jobs` | Saved/preparing/applied/interviewing/rejected/offer states |
+| `search_runs` | Parent run and per-source child attempts, real counters, scheduling slot |
+| `pending_evaluations` | Durable status, retry count, next attempt, lease and bounded error |
+| `applications` / `approvals` | Exact draft contents and one-use approval/send transitions |
+| `oauth_tokens` | AES-256-GCM encrypted Gmail refresh tokens |
+| `scheduler_nonces` | Server-only replay receipts |
+| `job_hunter_private` / Vault | Operator-only schedule configuration and signing secret |
 
-All private records carry an owner identity. Row-level security is defense in depth; server operations also check the owner explicitly.
+RLS restricts private rows to their owner. Server routes also verify the owner, and credentials/approval writes remain server-only. The service role does not receive permission to invoke operator-only cron installation or signing functions.
 
-## Evaluation rules
+## Scheduling and evaluation
 
-Initial weights are role alignment 30%, analytical/technical exposure 20%, CV evidence 20%, internship logistics 20%, and priority sector 10%. The implementation publishes the rubric version and supporting evidence.
+Supabase Cron makes an hourly UTC tick. SQL checks the explicit `Europe/Paris` wall clock and dispatches only at 08:00, 12:00, 16:00, or 20:00. This handles winter/summer transitions without changing global database time. Vault stores the signing credential; requests bind version, method, exact origin/path, timestamp, nonce, and slot. Short freshness checks, nonce uniqueness, a parent-run active constraint, and unique slots limit replay and duplicate runs.
 
-The target is a six-month internship starting January 2027. Dubai is preferred over Paris. CRM, lifecycle/email marketing, customer analytics, digital marketing, paid media, and UX are relevant. Exclusively content/community work has lower fit. CV evidence must be verified before evaluation.
+A separate minute tick dispatches evaluation only when eligible pending work exists, the latest CV is verified, and no unexpired owner batch is running. Claims use row/advisory locks, at most five jobs, two concurrent requests, bounded retries, and ten-minute leases. Credit/configuration/review failures become blocked states; transient failures back off, with at most three attempts. Existing source failures never erase stored jobs or create placeholder scores.
 
-- **Confirmed match:** job and CV evidence support the claim.
-- **Not evidenced:** a requested skill has no supporting CV statement. This does not prove inability.
-- **Unknown:** an important field is absent or ambiguous.
-- **Confirmed conflict:** explicit posting information contradicts a requirement.
+CV/preference changes reset queue entries and cached evaluations. The private jobs route also hides a score unless its CV version and complete content/preferences/model cache key match current verified inputs. Missing or failed invalidation cannot expose stale assessments.
 
-Unknowns make the score provisional rather than becoming invented matches or conflicts. Confirmed hard incompatibilities are prominent and cap the score. Evidence from a partial API description remains partial.
+The optional existing Google Cloud Scheduler/Cloud Tasks path remains available, but it is not required for the default native setup.
 
 ## Collection and deduplication
 
-Only an explicitly enabled, licensed API is queried directly. No HTML scraper, login automation, CAPTCHA bypass, or undocumented browser endpoint is used.
+Five adapters query documented public feeds from allowlisted employer boards: Lever, Ashby, Greenhouse, SmartRecruiters, and Recruitee XML. HTTP calls, pagination, stream size, per-provider retention, and overall runtime are bounded. At most 20 listings/provider and 100/run are retained; subsequent runs prioritize unseen opportunities. Source counts are not a claim of global platform coverage.
 
-Source IDs and canonical URLs identify obvious duplicates. Conservative company/title/location matching can identify likely cross-source duplicates; it must not silently merge distinct locations or requisitions. Original provenance is retained. An offer missing from a later response is not automatically expired. Expiry requires positive evidence, a reported expiry date, or a clearly labeled stale/unknown state.
+Source IDs and canonical URLs identify duplicates. Conservative cross-source matching preserves distinct locations, dates, durations, and requisitions. Provenance is retained. A missing posting is considered expired only after a trustworthy complete source snapshot supports that conclusion; failed, truncated, or malformed snapshots cannot establish absence. Manual imports remain unverified unless separately checked.
 
-The scheduler uses an authenticated service identity, a durable time-slot record, and a database active-run constraint to limit duplicate execution. Stale running attempts can be recovered after a bounded timeout. Provider outages produce per-source errors rather than a false successful search. Task duration and API quotas constrain batch size: the France adapter checks at most seven preferred-role queries, first page only (25 per query), with a cap of 50 unique listings. It is not an exhaustive or continuous search. New or changed job descriptions can be queued for evaluation; CV/preferences edits require on-demand reevaluation of existing jobs.
+## Evidence and scoring
 
-## Approval boundary
+Weights are role 30%, analytical/technical 20%, CV evidence 20%, logistics 20%, and sector 10%. Unknown dimensions are excluded and lower certainty. Confirmed hard logistics conflicts cap the score at 3; absent data is not a conflict. Full-time hours alone do not establish a permanent contract. Date precision and supporting source excerpts survive normalization, while ranges, bounds, flexibility, and missing years remain unknown.
 
-The application prepares materials, then shows the exact recipient, subject, body, letter, and attachment set. The recipient address must have a source or be supplied by the owner. It is never derived from a guessed company naming pattern.
+CV statements retain their actual level, including foundational knowledge, independent fictitious-data practice, and language proficiency. A skill absent from the CV is not evidenced, rather than proven absent. Any disagreement between search preferences and CV availability remains a review warning until resolved; letters omit disputed availability.
 
-Approval is bound to a hash of the current contents, has a short validity window, and can be used only once. Any edit invalidates the previous approval. Sending transitions atomically to a sending state before contacting Gmail. An ambiguous provider result is marked uncertain for review rather than automatically retried.
+## Application approval
 
-External application portals are handled through a link and prepared materials. Opening a portal does not mark an application submitted.
+The owner reviews the recipient and provenance, subject, body, cover letter, and attachments. Approval hashes those exact contents, expires quickly, and can be consumed once. Any edit invalidates it. The database claims the send atomically before Gmail is called. An interrupted or ambiguous provider response becomes uncertain and is not automatically resent.
 
-## Trust and privacy boundaries
+No recruiter address is inferred from a naming convention. External portals receive prepared materials and the original link; opening that link never marks submission completed.
 
-- Imported descriptions are untrusted data; instructions inside them cannot change app permissions or initiate external actions.
-- Gemini receives only necessary verified facts and listing information. Remove contact information when it is irrelevant to scoring.
-- Public Supabase configuration is not a substitute for RLS. Service-role keys are server-only.
-- OAuth client secrets, encryption keys, refresh tokens, and scheduling credentials never appear in browser bundles or repository content.
-- Database backup and object-storage backup are separate operations.
-- The demo contains illustrative data only. Authenticated CV upload is unavailable until the private backend is configured.
+## Limits and operations
 
-## Deliberate current limits
-
-Five live direct-search integrations are not available. Native alerts are not yet an automated mailbox ingestion pipeline. APEC requires permission. Legacy DOC conversion and OCR are not implemented by the standard parser. Live Gemini, Gmail, job API, and scheduler verification require the owner's authorized accounts.
-
-
-Posting logistics use conservative bilingual text extraction. Explicit dates carry month/day precision and supporting source excerpts. Ranges, flexible dates, missing years, and prior-experience requirements remain unknown. CV wording proposals can be edited and explicitly approved, then downloaded as a separate text review document; this does not rewrite the original CV or silently change attachments.
+OCR and legacy DOC conversion are external steps. Public feed coverage is curated; source terms and availability can change. Gateway identity/configuration alone does not prove credits or usable model access. Gmail needs the owner's OAuth client and consent, and real applications need individual approval. Database and object backups are separate. Deployed behavior and live checks are recorded in [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md), not inferred from offline test results.

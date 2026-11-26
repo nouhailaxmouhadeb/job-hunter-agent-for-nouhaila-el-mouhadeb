@@ -1,52 +1,47 @@
 # Job Hunter Agent for Nouhaila El Mouhadeb
 
-A private personal workspace for finding a six-month marketing internship starting in January 2027, with Dubai first and Paris second. The application organizes opportunities, compares verified CV evidence with job requirements, and prepares English or French applications for human approval.
+A personal workspace for finding a six-month marketing internship in Dubai, with Paris as a second choice. It collects public employer postings, compares them with reviewed CV evidence, and prepares English or French applications for explicit approval.
 
-**Published demonstration:** [https://job-hunter-agent-for-nouhaila-el-mo.vercel.app](https://job-hunter-agent-for-nouhaila-el-mo.vercel.app). Vercel production deployment is ready. Real CV, AI, Gmail and scheduled-source integrations are not activated; sample listings are fictional. **Private source repository:** [https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb). The professor will need repository access if they are not already authorized; no collaborator invitation has been sent.
+**Application:** https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
+**Private GitHub repository:** https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb
 
-**The uploaded CV is the source of truth. No qualification, achievement, recruiter email, or completed application may be invented. Every Gmail application requires a separate explicit approval.**
+The uploaded CV is the source of truth. No qualification, achievement, recruiter address, or completed application may be invented. The initial search preference is January 2027. The owner must reconcile availability with the reviewed CV before relying on it in an application. The application flags disagreements rather than silently replacing either source.
 
-Desktop and mobile previews: [dashboard](docs/screenshots/dashboard-desktop.png) · [mobile](docs/screenshots/dashboard-mobile.png). These screenshots contain fictional demonstration data.
+## Features
 
-## What is included
+- Responsive dark glassmorphism dashboard, source/location/role/score filters, detailed evaluations, saved jobs, application statuses, and search history.
+- PDF and Word DOCX extraction, reviewable source excerpts, immutable originals, and separately editable CV improvement proposals.
+- Five documented public-source adapters: Lever, Ashby, Greenhouse, SmartRecruiters, and Recruitee XML. Each searches curated employer feeds, preserves original links and logistics, deduplicates conservatively, and reports failures.
+- Server collection at **08:00, 12:00, 16:00, and 20:00 Europe/Paris**, independent of an open dashboard, after the native Supabase schedule is installed.
+- A durable database evaluation queue with bounded concurrency/retries, version-sensitive caching, and clear blocked states when CV review or AI access is missing.
+- Gemini evaluations using a published rubric and verified evidence; English/French letters without invented experience.
+- Gmail send-only OAuth, exact message/attachment review, and a one-use approval for every send. External portals receive prepared materials and an application link.
+- Supabase Auth, owner authorization, PostgreSQL row-level security, private CV storage, and encrypted OAuth refresh tokens.
 
-- A responsive dark dashboard with CV review, editable preferences, job filters, detailed evaluations, saved jobs, application preparation, and collection history.
-- PDF and DOCX text extraction with an explicit review step. Original CV files are retained separately from proposed edits. Legacy DOC and scanned PDFs require conversion/OCR as described below.
-- A transparent weighted scoring rubric, supporting evidence, and separate labels for missing information and confirmed conflicts.
-- An official Adzuna API adapter, cautious deduplication, manual import of permitted posting material, and source health reporting.
-- Server-side scheduled collection at 08:00, 12:00, 16:00, and 20:00 in `Europe/Paris`, after Google Cloud Scheduler is configured.
-- Gemini-assisted evaluation and application drafting, with service configuration checks.
-- Gmail send-only OAuth and an approval workflow that binds approval to the exact draft and attachments.
-- Supabase authentication, PostgreSQL row-level security, private document storage, and encrypted OAuth credentials.
+## Implementation and activation status
 
-## Demonstration versus production
+Source code and configured accounts are different kinds of evidence. The [publication record](docs/DEPLOYMENT-RECORD.md) records the last verified deployment and live checks. **The production URL still serves the earlier labeled demonstration while the updated backend awaits release and database activation.**
 
-| Area | Demonstration | Connected production |
-| --- | --- | --- |
-| Job cards | Clearly labeled fictional fixtures | Authorized source data and user-imported postings |
-| CV facts | No real CV is supplied with the project | Extracted text reviewed and verified by the owner |
-| Compatibility | Illustrative fixture evaluations | Gemini evidence and deterministic rubric calculation |
-| Gmail | No email is sent | Owner OAuth connection and approval for each message |
-| Schedule | Schedule configuration is shown | Cloud Scheduler invokes the authenticated endpoint |
-| Services | Setup state is visible | Real configured credentials, database, and permissions |
+| Component | Current evidence / remaining activation |
+| --- | --- |
+| GitHub / Vercel | Existing private repository and published production URL |
+| Five job providers | All five public feeds verified live on 26 November 2026; persistence and scheduled execution require the deployed backend and installed cron jobs |
+| Supabase | Free integration installed in Vercel and owner Auth account prepared; application SQL schema, private CV upload, persistence, and cron activation remain pending |
+| CV | Real source supplied privately; extracted facts require owner review before Gemini uses them |
+| Gemini | Gateway OIDC and direct-key transports implemented; real model access/credits must pass the authenticated **Test AI connection** action |
+| Gmail | Send-only OAuth and approval code implemented; owner's Google OAuth client and consent remain required; no live application has been sent |
 
-A working dashboard does not by itself prove that source accounts, Gemini, Gmail, or scheduling are connected. Do not submit demo cards as real search results.
+When no backend is configured, the app intentionally shows clearly labeled fictional demonstration fixtures. A configured, signed-out deployment instead loads a public preview of real posting metadata, without CVs, compatibility evaluations, saved decisions, drafts, recipients, or attachments. Existing screenshots under [docs/screenshots](docs/screenshots/) show fictional demonstration data.
 
-## Source-access limits
+## Stack and architecture
 
-The five-source shortlist is Welcome to the Jungle, APEC, Bayt, GulfTalent, and Adzuna. **Only Adzuna has an implemented direct-search API integration.** The other sites are not scraped. Native alert delivery is controlled by each source; checking an inbox four times daily does not create four fresh searches of the source.
+Next.js 16, React 19, TypeScript, Supabase Auth/PostgreSQL/Storage/Cron/Vault/pg_net, Gemini through Vercel AI Gateway or the Google API, and Gmail API. Vercel hosts the web UI and HTTP backend. No separate billed Google Cloud scheduling project is required for the default architecture.
 
-APEC remains blocked until the relevant permission is obtained. Its terms restrict automated capture and linking. Other alert-backed sources require a permitted ingestion path before they can become automated integrations. The current application does not claim five active direct-search sources. See [source access](docs/SOURCE-ACCESS.md) for primary-source references, limitations, and replacement candidates.
-
-## Stack
-
-Next.js 16, React 19, TypeScript, Supabase Auth/PostgreSQL/Storage, Gemini API, Gmail API, Google Cloud Scheduler, and an optional Cloud Tasks evaluation queue. Vercel hosts the dashboard and HTTP backend. Scheduled processing runs independently of the browser.
-
-See [architecture](docs/ARCHITECTURE.md) for the data model, trust boundaries, score calculation, and application approval controls.
+See [architecture](docs/ARCHITECTURE.md), [source access](docs/SOURCE-ACCESS.md), and [deployment](docs/DEPLOYMENT.md).
 
 ## Local setup
 
-Requirements: Node.js 24, npm, Git, and a Supabase project for private data operations. Connected evaluation and sending additionally need Gemini and Google OAuth configuration.
+Use Node.js 24, npm, and Git:
 
 ```sh
 npm ci
@@ -54,30 +49,39 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`. The dashboard can show its clearly labeled demonstration without configured external services. Configure credentials locally to exercise private production operations; never commit `.env.local`.
+Open `http://localhost:3000`. Without service configuration, this is the labeled offline demonstration. Keep `.env.local`, CVs, and credentials out of Git.
 
 For connected operation:
 
-1. Create a Supabase project and apply the SQL under `supabase/migrations/` in order.
-2. Set the Supabase URL, anon/publishable key, server service-role key, owner email, and canonical application URL.
-3. Enable email authentication. Set the Supabase site URL and add the local/production auth callback URLs to the redirect allowlist.
-4. Create a billed Gemini API key. Keep the model configurable and confirm its current availability and terms.
-5. Register an Adzuna application. Confirm personal-use quota, attribution, retention, and AI-processing permission before enabling it.
-6. Configure a Google Cloud OAuth web client and Gmail API for the owner. Use the Gmail send-only scope.
-7. Configure the Google Cloud Scheduler service account and authenticated endpoint only after production deployment succeeds.
-8. Configure Cloud Tasks if evaluations should run automatically after collection; otherwise evaluation is on demand.
+1. Install/link Supabase and apply migrations **001–004 in order**, once each.
+2. Configure the owner account, application origin, public Supabase URL/key, server secret, and server-only owner ID.
+3. Set Supabase's Site URL and authentication callback allowlist; disable public signups.
+4. Select Gemini transport. On Vercel, Gateway OIDC needs no provider key but still requires eligible model access/credits. Direct Google access uses a privately configured key.
+5. Deploy the application, then install Supabase Cron using the reviewed operator script.
+6. Review extracted CV facts and resolve availability; collection and evaluation can then run unattended.
+7. Configure Google's Gmail OAuth client and grant send-only consent before reviewing any email application.
 
-Variable descriptions are in [.env.example](.env.example). Full step-by-step instructions are in [deployment](docs/DEPLOYMENT.md).
+Detailed account and activation instructions: [deployment guide](docs/DEPLOYMENT.md) and [owner connection guide](docs/OWNER-SETUP.md).
 
-## CV handling
+## Source coverage and limits
 
-CV facts must be reviewed before evaluation or application drafting. A skill absent from the CV is **not evidenced**, rather than proven absent. The original file is immutable; wording suggestions are separate proposals that must be approved.
+The default five providers expose documented public employer feeds without job API keys. They do **not** provide exhaustive searches of every employer on their platforms. Employer boards are allowlisted in source control; optional environment settings may select a subset, never an arbitrary URL. Collection retains at most **20 listings per provider and 100 per run**, prioritizing unseen listings on later runs.
 
-PDFs without extractable text need an OCR-enabled conversion path or a replacement text-based document. Legacy `.doc` is not supported by the standard parser: use Word’s Save As DOCX first. An isolated converter would be a separate extension; renaming a file does not convert it. Failed extraction produces an actionable error, not an invented profile. Check the current upload limit in the interface before selecting a file.
+Welcome to the Jungle, Bayt, and GulfTalent remain optional permitted manual-import sources. APEC stays blocked unless written permission is recorded; enabling it permits manual import only. Adzuna is an optional separately licensed adapter. These optional sources are not counted among the five default automatic providers. No CAPTCHA, login restriction, or undocumented endpoint is bypassed. See [source access](docs/SOURCE-ACCESS.md).
 
-## Checks
+## Transparent compatibility scoring
 
-Local verification: 39 unit tests pass; 19 browser cases pass with one intentional duplicate skip; TypeScript and production build pass. Live provider verification is pending account configuration.
+Weights: role alignment **30%**, analytical/technical exposure **20%**, CV skill evidence **20%**, internship logistics **20%**, and sector **10%**. The application calculates a 1–10 score from evidence, rather than accepting a model's arbitrary total.
+
+Unknown dates, duration, or skills make a result provisional. A requested skill absent from the CV is **not evidenced**, rather than proven absent. Confirmed hard conflicts are displayed and cap the score at 3. Foundational knowledge, independent fictitious-data practice, and stated language levels remain qualified. Exclusively content/community work receives lower analytical fit.
+
+## CV and application boundaries
+
+Uploads accept PDF/DOCX up to 4 MB. Password-protected, unreadable, or scanned documents produce actionable errors; OCR and legacy `.doc` conversion are not bundled. Use Word → Save As DOCX or export a text-based PDF. Originals are never overwritten by wording suggestions.
+
+Every application displays the actual recipient and its provenance, subject, body, letter, and attachment set. Editing any of them invalidates approval. An ambiguous Gmail response is marked uncertain for manual review, without automatic resend. A portal link does not imply an application was submitted.
+
+## Checks and publishing
 
 ```sh
 npm run typecheck
@@ -86,52 +90,37 @@ npm run build
 npm run test:e2e
 ```
 
-The browser suite requires a Playwright-compatible Chromium installation. See [testing](docs/TESTING.md) for coverage, commands, and the distinction between offline checks and live-service verification. No automated check should send a real application.
-
-## Publish
-
-The repository name is `job-hunter-agent-for-nouhaila-el-mouhadeb`.
+The latest source review passed **85 unit tests**, TypeScript, production build, and **21 browser cases** (plus one intentional duplicate skip). These source checks do not establish live backend activation; see [testing](docs/TESTING.md). Synthetic tests never represent real opportunities or send application emails.
 
 ```sh
-# Authenticate with your own accounts; do not paste tokens into tracked files.
 gh auth login
 ./scripts/publish-github.sh
 npx vercel@latest login
 ./scripts/deploy-vercel.sh
 ```
 
-The GitHub helper creates a **private** repository by default. The Vercel helper performs local checks, then starts an authenticated production deployment. Configure production secrets in Vercel before enabling connected features. The application owner remains protected by authentication even when the dashboard shell is reachable publicly.
+The GitHub helper creates a private repository by default and will not overwrite an unrelated origin. Configure production secrets in Vercel and redeploy after changes. GitHub auto-deployment is not implied by a direct API upload.
 
-These scripts do not provision a paid subscription, grant job-site permission, or activate Google Cloud scheduling automatically.
+## Accounts and potential costs
 
-## Accounts and estimated costs
-
-| Service | Planning estimate |
+| Service | Personal pilot |
 | --- | --- |
-| GitHub private personal repository | Usually $0 within account limits |
-| Vercel Hobby, eligible personal use | $0 within plan limits |
-| Supabase Free pilot | $0; inactivity pausing and smaller quotas apply |
-| Supabase Pro | From $25/month for an ongoing non-pausing project |
-| Google Cloud Scheduler | First three jobs per billing account free; otherwise $0.10/job/month |
-| Gemini | Approximately $1–10/month at personal volume; model/token usage dependent |
-| Job API licences, optional conversion, inbound email, domains | Not included; confirm before activation |
+| GitHub private repository | Usually $0 within account limits |
+| Vercel Hobby | $0 for eligible personal use within plan limits |
+| Supabase Free | $0 within quotas; database/storage limits and inactivity pausing apply |
+| Supabase Cron / Vault / pg_net | Uses the project's database resources; no separate Google Scheduler account required |
+| Gemini via Gateway or Google API | Usage dependent; credits, model eligibility, billing, and data-processing terms must be checked |
+| Gmail API / Google OAuth client | Usually no separate API charge at personal volume; Gmail sending limits and OAuth rules apply |
+| Optional plans, domains, job-data licences, OCR | Separate, only if selected |
 
-A planning budget of about **$26–40/month plus any source-access fees** assumes Vercel Hobby, Supabase Pro, modest Gemini usage, and light Google Cloud usage. It is not a fixed quote. Taxes, regional pricing, usage overages, and provider changes can alter it. Billing alerts do not impose a hard spending cap. This release bounds collection batches and output tokens, but does not enforce a monthly Gemini dollar/token budget; repeated real evaluations can exceed the illustrative range. For scale, 1,000 evaluations at 5,000 input and 1,000 output tokens are about $4 at the published Gemini 2.5 Flash rates, excluding letters/retries; longer CVs and responses cost more.
+A **$1 USD monthly project budget** was configured in Vercel AI Gateway to constrain the pilot. It does not purchase credits or enable auto top-up, and requests crossing a limit can create a small overrun. Direct Google API usage is outside that Gateway budget. At the checked Gemini 3.1 Flash-Lite rates ($0.25/M input and $1.50/M output tokens), 1,000 assessments of 5,000 input + 1,000 output tokens would be about $2.75 before letters, retries, taxes, or provider changes; the current $1 pilot budget would stop earlier. Free hosting does not make AI usage permanently free.
 
 ## Security and operations
 
-- Keep API keys and Supabase service-role credentials server-side; never prefix secrets with `NEXT_PUBLIC_`.
-- Restrict sign-in to `OWNER_EMAIL`; keep row-level security and the private CV bucket enabled.
-- Store refresh tokens encrypted; preserve the encryption key securely and rotate it carefully.
-- Avoid CV content, access tokens, email bodies, and attachment URLs in logs.
-- Treat imported job descriptions as untrusted input, not tool instructions.
-- Export database and document backups separately; database backups do not automatically back up stored CV files.
-- Delete unattached CV originals and their metadata versions from My profile & CV. Files referenced by an application are protected from deletion; broader account/application erasure requires operator cleanup. Disconnect Gmail to remove stored OAuth credentials.
+Keep service keys, encryption keys, OAuth secrets, and scheduler credentials server-side. Public Supabase keys rely on RLS; never expose service credentials with `NEXT_PUBLIC_`. Use the exact owner allowlist and private document bucket. Avoid CV contents, access tokens, email bodies, and signed attachment URLs in logs. Treat posting text as untrusted data.
 
-The personal-use deployment is not a public multi-user service. Expanding the audience requires a separate authorization, privacy, verification, and quota review.
+Database and stored CV objects need separate backups. The owner can delete unreferenced CV originals and metadata versions; application-linked files are protected against accidental deletion. Disconnecting Gmail removes stored credentials. This is a personal single-owner application, not a general public sign-up service.
 
-## Submission
+## Professor / Trello submission
 
-Following section 4 of the professor’s challenge, paste **both the GitHub repository URL and the Vercel live URL in the comments area of the designated Trello card**, together with **Nouhaila El Mouhadeb**. Alternatively, attach both links to that same card and clearly label each attachment with the full student name. Do not create a separate card as the submission.
-
-Use [the Trello submission template](docs/TRELLO-SUBMISSION.md) with the exact links: [GitHub](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb) and [Vercel](https://job-hunter-agent-for-nouhaila-el-mo.vercel.app). The repository is private, so arrange professor access if needed. Keep the demonstration/integration status explicit when submitting.
+Under section 4 of the challenge, put **both URLs and Nouhaila El Mouhadeb's full name in the comments of the designated Trello card**, or attach both links to that same card with names containing the full student name. Do not create a separate submission card. Use the [Trello template](docs/TRELLO-SUBMISSION.md), retaining the actual integration status. The professor needs access to the private GitHub repository to review the code; no collaborator invitation has been sent.
