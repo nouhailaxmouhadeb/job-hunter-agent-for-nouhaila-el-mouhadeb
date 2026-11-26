@@ -24,14 +24,16 @@ Student: **Nouhaila El Mouhadeb**
 
 The public production URL still serves the earlier labeled demonstration; the new backend has not been promoted to production. No row above equates a configuration value, request ID, or passing offline test with a completed live workflow. The owner must resolve the initial search-date/CV availability discrepancy.
 
-Source commit `0842185acf885c29f5cce64dc3809b1718a6c9d8` was pushed to GitHub. Actions run [45888893443](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/45888893443) passed TypeScript, 86 unit tests, the production build, and the full browser suite (**25 passed, 1 intentional duplicate skip**, 45.8s). Public discovery accepts only real postings from the five automatic providers; owner-supplied manual imports and demo rows stay private/outside that feed.
+Runtime source commit `f6a81193a1accdb37322463b497ccab1fb2a34b3` passed GitHub Actions run [45889239596](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/45889239596): TypeScript, 86 unit tests, optimized build, and 25 browser passes plus 1 intentional duplicate skip (56.4s). Documentation head `5cf8b15a5241ad47db5b336ae6897b3b1d5d5aea` also passed the full workflow in run [45889295132](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/45889295132), with the same 86 unit/25 browser passes and 1 skip. Both completed successfully on 26 November 2026.
+
+Public discovery accepts only real postings from the five automatic providers; owner-supplied manual imports and demo rows stay outside that feed. Public secondary source references are also projected to approved automatic-provider fields, excluding manual-import provenance.
 
 ## Protected source-preview build — 26 November 2026
 
-- Deployment: `dpl_2ZzkkJiJWTnSPMcR1oS8RPwR8ZWN`.
-- Preview URL: https://job-hunter-agent-for-nouhaila-el-mouhadeb-jy7m0h310.vercel.app
-- Source metadata: `0842185acf885c29f5cce64dc3809b1718a6c9d8`, 78 uploaded runtime files.
-- READY confirmed through Vercel's deployment API at approximately 20:10 UTC.
+- Deployment: `dpl_7Zto9UvXmQmzzUMXUChRWDRhi8gd`.
+- Preview URL: https://job-hunter-agent-for-nouhaila-el-mouhadeb-e2cbc876m.vercel.app
+- Source metadata: `f6a81193a1accdb37322463b497ccab1fb2a34b3`, 78 uploaded runtime files.
+- READY confirmed through Vercel's deployment API on 26 November 2026.
 - Preview protection retained; this is not the public professor submission URL.
 - Build/hosting verification only: no successful runtime database/CV, Gemini, Gmail, or scheduled search acceptance is implied.
 - No production promotion performed. The canonical public alias still serves the earlier labeled demonstration below.
