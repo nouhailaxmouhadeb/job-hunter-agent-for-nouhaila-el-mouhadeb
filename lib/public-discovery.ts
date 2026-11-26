@@ -26,7 +26,9 @@ export function publicPosting(id: string, job: Job): Job {
     source: job.source,
     sourceUrl: job.sourceUrl,
     applicationUrl: job.applicationUrl,
-    sourceLinks: job.sourceLinks,
+    sourceLinks: job.sourceLinks
+      ?.filter((link) => DEFAULT_AUTOMATED_SOURCES.includes(link.source))
+      .map((link) => ({ source: link.source, url: link.url })),
     postedAt: job.postedAt,
     discoveredAt: job.discoveredAt,
     lastVerifiedAt: job.lastVerifiedAt,

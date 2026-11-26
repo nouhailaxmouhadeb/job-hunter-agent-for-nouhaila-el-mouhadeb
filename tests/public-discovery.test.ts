@@ -4,12 +4,16 @@ import { isPublicAutomatedPosting, publicPosting, publicSearchRun } from "../lib
 import { DEMO_JOBS } from "../lib/demo";
 
 test("public discovery explicitly strips CV evaluations and unexpected private row fields", () => {
-  const job = { ...DEMO_JOBS[0], privateNotes: "private", ownerEmail: "private@example.test", attachmentPaths: ["private/cv.pdf"] };
+  const job = { ...DEMO_JOBS[0], privateNotes: "private", ownerEmail: "private@example.test", attachmentPaths: ["private/cv.pdf"], sourceLinks: [
+    { source: "Lever" as const, url: "https://jobs.lever.co/example/public" },
+    { source: "APEC" as const, url: "https://www.apec.fr/private-owner-import" },
+  ] };
   const publicJob = publicPosting("public-id", job);
   assert.equal(publicJob.id, "public-id");
   assert.equal(publicJob.demo, false);
   assert.equal(publicJob.sourceUrl, job.sourceUrl);
   assert.equal("evaluation" in publicJob, false);
+  assert.deepEqual(publicJob.sourceLinks, [{ source: "Lever", url: "https://jobs.lever.co/example/public" }]);
   for (const field of ["privateNotes", "ownerEmail", "attachmentPaths"]) assert.equal(field in publicJob, false);
 });
 
