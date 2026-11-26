@@ -41,7 +41,7 @@ Five automatic providers use documented public employer feeds: Lever, Ashby, Gre
 
 - Source and setup documentation: professional README, `.env.example` without secrets, ordered SQL migrations, publishing/deployment commands, and descriptive Git history.
 - Five providers verified live on 26 November 2026; stored/scheduled search evidence is recorded separately.
-- 85 unit tests and TypeScript passed in the current source review; use the release record for production/build/browser results.
+- 86 unit tests and TypeScript passed in the current source review; use the release record for production/build/browser results.
 - Supabase Free installed and a $1/month Gateway project budget configured; account/model credit availability and real completion require their own evidence. No credit purchase or auto top-up is implied.
 - Gmail OAuth/client consent and every actual application approval belong to the owner.
 

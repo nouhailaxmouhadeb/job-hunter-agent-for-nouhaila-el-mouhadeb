@@ -29,7 +29,7 @@ flowchart LR
 - **PostgreSQL:** preferences, normalized jobs, source provenance, CV versions, saved states, drafts, approvals, encrypted credentials, history, pending evaluations, and nonce receipts.
 - **Private object storage:** original CVs under owner/version paths. No source document belongs in Git, public discovery, or demo fixtures.
 - **Gemini:** evidence-based structured assessments and draft writing. The deterministic rubric computes scores; AI has no sending tool.
-- **Public preview:** explicitly projects original job fields. It strips CV-derived evaluations, owner identity, notes, saved decisions, drafts, and attachment information. It does not fall back to fictional jobs after a configured backend error.
+- **Public preview:** accepts only real postings from the five automatic providers and explicitly projects their original job fields. Owner-supplied manual imports and demo rows remain outside this feed. It strips CV-derived evaluations, owner identity, notes, saved decisions, drafts, and attachment information. It does not fall back to fictional jobs after a configured backend error.
 
 Migrations `001_initial.sql` through `004_pending_evaluations.sql` are ordered and should be applied once with migration tracking. The first migration is intentionally not a blindly repeatable reset.
 

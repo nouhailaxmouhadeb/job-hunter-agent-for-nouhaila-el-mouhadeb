@@ -16,12 +16,12 @@ Unit tests use `node --import tsx --test --test-isolation=none tests/*.test.ts`.
 
 ## Source review — 26 November 2026
 
-- **85 unit tests, TypeScript, and the optimized production build passed** after the five-source/native-queue/AI-provider review.
+- **86 unit tests, TypeScript, and the optimized production build passed** after the five-source/native-queue/AI-provider review.
 - Tests cover real synthetic PDF/DOCX extraction, unsupported fact rejection, qualified skills, dates/durations, deduplication, scoring, current-version visibility, public-data projection, bounded source transport, queue leases/retries/blocked states, HMAC replay protection, Paris DST, and exact application approvals.
 - New browser tests use synthetic public/owner API responses to check that signed-out visitors do not request private APIs, cannot open CV/saved/application data, and never receive fictional fallback jobs after a live feed error. They also cover visible blocked-queue states and persistence errors.
 - The current browser review passed **25 cases**, with one intentional duplicated viewport skip. It includes public/owner synthetic API states and existing demo regressions; it does not prove connected Supabase, Gemini, Gmail, or cron operation.
 
-GitHub Actions run [45888044748](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/45888044748) succeeded for source commit `6d26fa2`: TypeScript, all 85 unit tests, optimized build, and the full browser suite (**25 passed, 1 intentional duplicate skip**, 56.2s). It verifies the source implementation; it does not activate the hosted backend.
+GitHub Actions run [45888893443](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/45888893443) succeeded for source commit `0842185acf885c29f5cce64dc3809b1718a6c9d8`: TypeScript, all 86 unit tests, optimized build, and the full browser suite (**25 passed, 1 intentional duplicate skip**, 45.8s). It verifies the source implementation; it does not activate the hosted backend.
 
 ## Live public-source validation
 
@@ -47,7 +47,7 @@ In a managed environment, use its inherited proxy/CA configuration (Node 24 may 
 
 | Flow | Required evidence |
 | --- | --- |
-| Public preview | Real source metadata, original links, source times; no CV/evaluation/owner/draft fields; configured errors remain errors |
+| Public preview | Only real automatic-provider metadata, original links and source times; no manual imports, demo rows, CV/evaluation/owner/draft fields; configured errors remain errors |
 | Private API | Anonymous 401, wrong-owner 403, owner-only CV download and operations, private/no-store responses |
 | CV | Actual PDF/DOCX parsed faithfully, original stored privately, reviewed exact excerpts retained, failed parsing never fabricates facts |
 | Evaluation | Successful real Gemini call, evidence-supported score, qualified skill levels, unknowns separate from conflicts, current CV/preferences/model provenance |
@@ -64,4 +64,4 @@ Never send a real application as an automated test. A prepared draft, approval U
 
 The 21 November 2026 production demo passed 19 desktop/mobile browser cases with one intentional duplicated viewport skip. The earlier local suite contained 39 unit tests; screenshots under `docs/screenshots/` show fictional demo data. These historical checks remain useful but do not describe the current backend's activation. The earlier dependency audit reported zero known production vulnerabilities at that time; it is a point-in-time result, not a permanent guarantee.
 
-See [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md) for the current deployment and connected-service evidence.
+The protected preview for commit `0842185` reached Vercel READY on 26 November 2026. That confirms build/hosting, not database, model, scheduler, or Gmail execution. It was not promoted to the public production alias. See [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md) for the current deployment and connected-service evidence.

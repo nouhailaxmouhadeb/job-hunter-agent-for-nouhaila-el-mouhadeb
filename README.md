@@ -31,7 +31,7 @@ Source code and configured accounts are different kinds of evidence. The [public
 | Gemini | Gateway OIDC and direct-key transports implemented; real model access/credits must pass the authenticated **Test AI connection** action |
 | Gmail | Send-only OAuth and approval code implemented; owner's Google OAuth client and consent remain required; no live application has been sent |
 
-When no backend is configured, the app intentionally shows clearly labeled fictional demonstration fixtures. A configured, signed-out deployment instead loads a public preview of real posting metadata, without CVs, compatibility evaluations, saved decisions, drafts, recipients, or attachments. Existing screenshots under [docs/screenshots](docs/screenshots/) show fictional demonstration data.
+When no backend is configured, the app intentionally shows clearly labeled fictional demonstration fixtures. A configured, signed-out deployment instead loads a public preview of real posting metadata from the five automatic providers only, without owner-supplied manual imports, demo rows, CVs, compatibility evaluations, saved decisions, drafts, recipients, or attachments. Existing screenshots under [docs/screenshots](docs/screenshots/) show fictional demonstration data.
 
 ## Stack and architecture
 
@@ -90,7 +90,7 @@ npm run build
 npm run test:e2e
 ```
 
-The latest source review passed **85 unit tests**, TypeScript, production build, and **25 browser cases** (plus one intentional duplicate skip). These source checks do not establish live backend activation; see [testing](docs/TESTING.md). Synthetic tests never represent real opportunities or send application emails.
+The latest source review passed **86 unit tests**, TypeScript, production build, and **25 browser cases** (plus one intentional duplicate skip). These source checks do not establish live backend activation; see [testing](docs/TESTING.md). Synthetic tests never represent real opportunities or send application emails.
 
 ```sh
 gh auth login
