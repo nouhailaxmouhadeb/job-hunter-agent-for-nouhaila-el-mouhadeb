@@ -4,6 +4,7 @@ import {
   evaluateJob,
   evaluationCacheKey,
   redactContactDetails,
+  cvAvailabilityWarnings,
 } from "../lib/server/gemini";
 import { DEFAULT_PREFERENCES, type CVProfile, type Job } from "../lib/types";
 const job: Job = {
@@ -85,8 +86,10 @@ test("Unverified CV cannot trigger a Gemini request", async () => {
 });
 test("Fabricated tool matches and missing skills without job evidence are discarded", async () => {
   const originalFetch = globalThis.fetch,
-    originalKey = process.env.GEMINI_API_KEY;
+    originalKey = process.env.GEMINI_API_KEY,
+    originalProvider = process.env.GEMINI_PROVIDER;
   process.env.GEMINI_API_KEY = "test-key-never-sent";
+  process.env.GEMINI_PROVIDER = "google";
   globalThis.fetch = async () =>
     new Response(
       JSON.stringify({
@@ -144,5 +147,57 @@ test("Fabricated tool matches and missing skills without job evidence are discar
     globalThis.fetch = originalFetch;
     if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
     else process.env.GEMINI_API_KEY = originalKey;
+    if (originalProvider === undefined) delete process.env.GEMINI_PROVIDER;
+    else process.env.GEMINI_PROVIDER = originalProvider;
+  }
+});
+
+test("Explicit CV availability disagreements remain unresolved profile warnings", () => {
+  const warnings = cvAvailabilityWarnings("Internship availability: March 2031", "2031-01-01");
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /2031-03/);
+  assert.match(warnings[0], /2031-01/);
+  assert.equal(cvAvailabilityWarnings("Education: March 2031", "2031-01-01").length, 0);
+  assert.equal(cvAvailabilityWarnings("Availability:\nMarch 2031", "2031-01-01").length, 1);
+  assert.equal(cvAvailabilityWarnings("Stage à partir de janvier 2031", "2031-01-01").length, 0);
+  assert.equal(cvAvailabilityWarnings("Disponible à partir de février 2031", "2031-01-01").length, 1);
+});
+
+test("Short model quotes preserve source proficiency and cannot turn NoSQL into SQL", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalKey = process.env.GEMINI_API_KEY, originalProvider = process.env.GEMINI_PROVIDER;
+  process.env.GEMINI_API_KEY = "test-key-never-sent";
+  process.env.GEMINI_PROVIDER = "google";
+  const qualifiedCV: CVProfile = {
+    ...cv,
+    text: "Google Ads (foundational knowledge)\nMailchimp: independent practice with fictitious CRM data.\nEnglish — B2 (TOEIC)\nNoSQL database coursework.",
+    facts: {
+      education: [], experience: [],
+      skills: ["Google Ads (foundational knowledge)", "Mailchimp: independent practice with fictitious CRM data.", "NoSQL database coursework."],
+      languages: ["English — B2 (TOEIC)"],
+    },
+  };
+  const listing = { ...job, description: "Google Ads, Mailchimp, English, and SQL are required." };
+  globalThis.fetch = async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+    summary: "Assessment based on explicitly evidenced proficiency.",
+    matchingSkills: [
+      { skill: "Google Ads", cvQuote: "Google Ads", jobQuote: listing.description },
+      { skill: "Mailchimp", cvQuote: "Mailchimp", jobQuote: listing.description },
+      { skill: "English", cvQuote: "English", jobQuote: listing.description },
+      { skill: "SQL", cvQuote: "NoSQL database coursework.", jobQuote: listing.description },
+    ],
+    missingSkills: [{ skill: "SQL", jobQuote: listing.description }],
+    unknowns: [], breakdown: [],
+  }) }] } }] }), { status: 200 });
+  try {
+    const evaluated = await evaluateJob(listing, qualifiedCV, DEFAULT_PREFERENCES);
+    assert.deepEqual(evaluated.matchingSkills, [
+      "Google Ads — foundational evidence only", "Mailchimp — practice/academic evidence only", "English — CV level B2",
+    ]);
+    assert.deepEqual(evaluated.missingSkills, ["SQL"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = originalKey;
+    if (originalProvider === undefined) delete process.env.GEMINI_PROVIDER; else process.env.GEMINI_PROVIDER = originalProvider;
   }
 });

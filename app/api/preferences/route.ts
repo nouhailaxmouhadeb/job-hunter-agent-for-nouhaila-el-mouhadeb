@@ -3,6 +3,7 @@ import { z } from "zod";
 import { DEFAULT_PREFERENCES } from "@/lib/types";
 import { adminDb } from "@/lib/server/db";
 import { requireOwner } from "@/lib/server/auth";
+import { queueAllOwnerJobs } from "@/lib/server/evaluation-queue";
 import {
   ApiError,
   assertSameOrigin,
@@ -47,7 +48,13 @@ export async function PUT(request: Request) {
     );
     if (!parsed.success)
       throw new ApiError(400, "Check the search preferences and try again.");
-    const { error } = await adminDb()
+    const db = adminDb();
+    const { data: previous, error: previousError } = await db.from("preferences").select("data").eq("owner_id", owner.id).maybeSingle();
+    if (previousError) throw new ApiError(502, "Preferences could not be checked before saving.");
+    // jsonb reorders object keys; compare validated shapes rather than wire key order.
+    const previousParsed = schema.safeParse(previous?.data || DEFAULT_PREFERENCES);
+    const changed = !previousParsed.success || JSON.stringify(previousParsed.data) !== JSON.stringify(parsed.data);
+    const { error } = await db
       .from("preferences")
       .upsert({
         owner_id: owner.id,
@@ -55,7 +62,15 @@ export async function PUT(request: Request) {
         updated_at: new Date().toISOString(),
       });
     if (error) throw new ApiError(502, "Preferences could not be saved.");
-    return NextResponse.json({ preferences: parsed.data });
+    let queuedEvaluations = 0;
+    let evaluationWarning: string | undefined;
+    if (changed) {
+      try { queuedEvaluations = await queueAllOwnerJobs(owner.id); }
+      catch (error) {
+        evaluationWarning = error instanceof ApiError ? error.message : "Preferences were saved, but reevaluation could not be queued. Check evaluation worker setup.";
+      }
+    }
+    return NextResponse.json({ preferences: parsed.data, queuedEvaluations, ...(evaluationWarning ? { warning: evaluationWarning } : {}) });
   } catch (error) {
     return jsonError(error);
   }

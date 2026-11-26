@@ -24,6 +24,14 @@ export async function evaluateStoredJob(
     | undefined;
   if (existing?.cacheKey === cacheKey) return existing;
   const result = await evaluateJob(job, cv, preferences);
+  // A new upload or preferences edit can happen while the model is working.
+  // Never publish the older profile's score as if it used the current facts.
+  const [currentCV, currentPreferences] = await Promise.all([
+    latestVerifiedCV(ownerId), ownerPreferences(ownerId),
+  ]);
+  if (currentCV.id !== cv.id || JSON.stringify(currentPreferences) !== JSON.stringify(preferences)) {
+    throw new ApiError(409, "Your CV or preferences changed during evaluation. Evaluate the current verified version.");
+  }
   const evaluation = { ...result, cacheKey };
   const { data: updated, error } = await adminDb()
     .from("jobs")

@@ -102,7 +102,7 @@ const DATE_PATTERN = new RegExp(
   "i",
 );
 const START_CONTEXT =
-  /\b(?:start(?:ing|s)?(?:\s+date)?|commenc(?:ing|es)|beginning|date\s+de\s+d[ée]but|d[ée]but(?:\s+pr[ée]vu)?|d[ée]marrage)|à\s+partir\s+(?:de|du)/gi;
+  /\b(?:start(?:ing|s)?(?:\s+date)?|commenc(?:ing|es)|beginning|date\s+de\s+d[ée]but|d[ée]but(?:\s+pr[ée]vu)?|d[ée]marrage)|à\s+partir\s+(?:de|du)|[àa]\s+pourvoir/gi;
 const FLEXIBLE =
   /\b(?:flexib\w*|negotiable|n[ée]gociable|tbc|between|entre)\b|to be (?:confirmed|agreed)|[àa] convenir/i;
 
@@ -180,7 +180,7 @@ export function extractPostingDetails(
     if (
       RANGE_BEFORE_DURATION.test(before) ||
       RANGE_AFTER_DURATION.test(after) ||
-      /(?:between|entre|up to|at least|at most|au moins|au plus|minimum|maximum|environ|approximately|about)\s*$/i.test(
+      /(?:between|entre|up to|at least|at most|au moins|au plus|minim(?:um|ale?)|maxim(?:um|ale?)|environ|approximately|about)(?:\s+(?:of|de|d['’]))?\s*$/i.test(
         before,
       ) ||
       /^\s*(?:minimum|maximum|at least|or more|ou plus|ou moins|environ|approximately)\b/i.test(

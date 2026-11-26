@@ -80,6 +80,7 @@ export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
   >(null);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
+  const [warning, setWarning] = useState("");
   const [reviewed, setReviewed] = useState(false);
   const [facts, setFacts] = useState<CVProfile["facts"]>({
     education: [],
@@ -99,6 +100,7 @@ export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
   async function upload(file: File | undefined) {
     if (!file || busy || demo) return;
     setError("");
+    setWarning("");
     if (!/\.(pdf|docx)$/i.test(file.name)) {
       setError(
         "Please choose a PDF or DOCX file. Convert older .doc documents to .docx first.",
@@ -135,6 +137,7 @@ export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
   async function verify() {
     if (!cv || !reviewed || busy || demo) return;
     setError("");
+    setWarning("");
     setBusy("verify");
     try {
       const result = await getJson(
@@ -154,7 +157,8 @@ export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
         }),
       );
       onChange(result.cv);
-      onNotice("CV facts approved. Your original file has been preserved.");
+      if (result.warning) setWarning(result.warning);
+      onNotice(`CV facts approved. ${result.queuedEvaluations || 0} job evaluations queued. Your original file has been preserved.`);
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Your review could not be saved.",
@@ -171,6 +175,7 @@ export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
     );
     if (!confirmed) return;
     setError("");
+    setWarning("");
     setBusy("delete");
     try {
       const result = await getJson(
@@ -461,6 +466,7 @@ export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
           {error}
         </div>
       )}
+      {warning && <div className={s.note} role="status"><Sparkles size={16} /><span>{warning}</span></div>}
       {cv && (
         <div className={s.card}>
           <div className={`${s.row} ${s.between}`}>

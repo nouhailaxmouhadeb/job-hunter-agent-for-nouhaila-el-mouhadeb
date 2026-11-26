@@ -25,6 +25,7 @@ type Props = {
   preferences: Preferences;
   onChange: (preferences: Preferences) => void;
   demo: boolean;
+  readOnly?: boolean;
   onNotice: (message: string) => void;
 };
 type Config = {
@@ -51,6 +52,7 @@ export default function PreferencesPanel({
   preferences,
   onChange,
   demo,
+  readOnly = false,
   onNotice,
 }: Props) {
   const [draft, setDraft] = useState(preferences);
@@ -59,8 +61,11 @@ export default function PreferencesPanel({
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
   const [gmailConnected, setGmailConnected] = useState<boolean | null>(null);
   const [gmailBusy, setGmailBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiStatus, setAiStatus] = useState<{ ok: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState<"save" | "login" | "logout" | null>(null);
   const [error, setError] = useState("");
+  const [warning, setWarning] = useState("");
   const [loginMessage, setLoginMessage] = useState("");
   useEffect(() => setDraft(preferences), [preferences]);
   useEffect(() => {
@@ -97,6 +102,20 @@ export default function PreferencesPanel({
     };
   }, [sessionEmail]);
 
+  async function testAI() {
+    if (demo || !sessionEmail || aiBusy) return;
+    setAiBusy(true);
+    setAiStatus(null);
+    try {
+      const response = await fetch("/api/ai/status", { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Model access could not be confirmed.");
+      setAiStatus({ ok: result.liveChecked === true, message: result.notice || "A synthetic model request succeeded. No CV content was sent." });
+    } catch (cause) {
+      setAiStatus({ ok: false, message: cause instanceof Error ? cause.message : "Model access could not be confirmed." });
+    } finally { setAiBusy(false); }
+  }
+
   async function disconnectGmail() {
     setGmailBusy(true);
     setError("");
@@ -127,7 +146,9 @@ export default function PreferencesPanel({
     }));
   }
   async function save() {
+    if (readOnly) return;
     setError("");
+    setWarning("");
     if (!draft.roles.length || !draft.sectors.length) {
       setError("Choose at least one role and one sector.");
       return;
@@ -154,12 +175,10 @@ export default function PreferencesPanel({
             result.error || "Your preferences could not be saved.",
           );
         onChange(result.preferences);
+        if (result.warning) setWarning(result.warning);
+        onNotice(`Search preferences saved. ${result.queuedEvaluations || 0} job evaluations queued with your updated criteria.`);
       } else onChange(draft);
-      onNotice(
-        demo
-          ? "Demo preferences updated in this browser. Live searches are not enabled."
-          : "Search preferences saved. New evaluations will use your updated criteria.",
-      );
+      if (demo) onNotice("Demo preferences updated in this browser. Live searches are not enabled.");
     } catch (e) {
       setError(
         e instanceof Error ? e.message : "Your preferences could not be saved.",
@@ -222,9 +241,11 @@ export default function PreferencesPanel({
         </div>
         <span className={`${s.badge} ${demo ? s.mutedBadge : ""}`}>
           <SlidersHorizontal size={13} />
-          {demo ? "Demo preferences" : "Your preferences"}
+          {demo ? "Demo preferences" : readOnly ? "Sign in to edit" : "Your preferences"}
         </span>
       </div>
+      {readOnly && <div className={s.note}><LockKeyhole size={16} /><span>Owner sign-in below unlocks private search preferences. Public posting details remain available in Discover jobs.</span></div>}
+      <fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }} aria-label="Editable search preferences">
       <div className={s.grid}>
         <div className={s.card}>
           <p className={s.eyebrow}>01 / WHERE</p>
@@ -442,6 +463,8 @@ export default function PreferencesPanel({
           </span>
         )}
       </div>
+      </fieldset>
+      {warning && <div className={s.note} role="status"><Clock3 size={16} /><span>{warning}</span></div>}
       {error && (
         <div className={`${s.note} ${s.error}`} role="alert">
           {error}
@@ -528,7 +551,7 @@ export default function PreferencesPanel({
           <h3>Your agent&apos;s toolkit</h3>
           <p>
             Configuration status is shown below. Credentials remain on the
-            server.
+            server. Gemini configuration is separate from a successful model-access check.
           </p>
           {[
             {
@@ -571,6 +594,14 @@ export default function PreferencesPanel({
               </span>
             </div>
           ))}
+          <div className={s.row} style={{ marginTop: 20 }}>
+            <button type="button" className={`${s.button} ${s.secondary}`} disabled={demo || !sessionEmail || !config?.services.gemini || aiBusy} onClick={() => void testAI()}>
+              {aiBusy ? <Loader2 size={14} className={s.spin} /> : <Sparkles size={14} />}
+              {aiBusy ? "Checking AI access…" : "Test AI connection"}
+            </button>
+          </div>
+          <span className={s.helper}>Checks model access with a synthetic request. Your CV is not sent.</span>
+          {aiStatus && <div className={`${s.note} ${aiStatus.ok ? "" : s.error}`} role="status" style={{ marginTop: 14 }}><ShieldCheck size={16} /><span>{aiStatus.message}</span></div>}
           <div className={s.row} style={{ marginTop: 20 }}>
             {gmailConnected ? (
               <>

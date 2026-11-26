@@ -51,11 +51,19 @@ test("duration ranges, bounds, and prior experience are not confirmed durations"
     "Internship for 5 to 6 months.",
     "Internship duration: 6 months minimum.",
     "Internship for up to 6 months.",
+    "Internship for a minimum of six months.",
+    "Stage d'une durée minimale de six mois.",
     "Internship requires 6 months of experience.",
     "Internship requires prior experience of 6 months.",
   ]) {
     assert.equal(extractPostingDetails(text).durationMonths, null, text);
   }
+});
+test("French availability phrases preserve an explicitly stated start day", () => {
+  const details = extractPostingDetails("Stage de 6 mois conventionné à pourvoir le 1er MARS 2027.");
+  assert.equal(details.startDate, "2027-03-01");
+  assert.equal(details.startDatePrecision, "day");
+  assert.equal(details.durationMonths, 6);
 });
 test("ambiguous or flexible starts remain unknown", () => {
   for (const text of [

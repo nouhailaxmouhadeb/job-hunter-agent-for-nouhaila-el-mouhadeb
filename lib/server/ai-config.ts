@@ -1,0 +1,71 @@
+import { ApiError } from "./http";
+
+export type GeminiProvider = "google" | "vercel";
+export interface GeminiConfiguration {
+  provider: GeminiProvider;
+  model: string;
+  configured: boolean;
+  authentication: "google-api-key" | "gateway-api-key" | "vercel-oidc";
+}
+
+// Both identifiers were checked against the official Google model docs and the
+// live Vercel model catalogue. Changing transport never changes the AI provider.
+export const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
+export const AI_MAX_INPUT_BYTES = 150_000;
+export const AI_MAX_OUTPUT_TOKENS = 6_000;
+export const AI_REQUEST_TIMEOUT_MS = 90_000;
+
+export function geminiConfiguration(
+  environment: Partial<NodeJS.ProcessEnv> = process.env,
+): GeminiConfiguration {
+  const requested = environment.GEMINI_PROVIDER?.trim();
+  if (requested && requested !== "google" && requested !== "vercel") {
+    throw new ApiError(503, "GEMINI_PROVIDER must be google or vercel.");
+  }
+  const provider: GeminiProvider = requested === "google" || requested === "vercel" ? requested :
+    (environment.GEMINI_API_KEY?.trim()
+      ? "google"
+      : environment.VERCEL === "1" || environment.AI_GATEWAY_API_KEY?.trim() || environment.VERCEL_OIDC_TOKEN?.trim()
+        ? "vercel"
+        : "google");
+  const requestedModel = environment.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const baseModel = requestedModel.startsWith("google/")
+    ? requestedModel.slice("google/".length)
+    : requestedModel;
+  if (!/^gemini-[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(baseModel)) {
+    throw new ApiError(503, "GEMINI_MODEL must be a valid Gemini model identifier.");
+  }
+  if (provider === "google") {
+    return {
+      provider,
+      model: baseModel,
+      configured: Boolean(environment.GEMINI_API_KEY?.trim()),
+      authentication: "google-api-key",
+    };
+  }
+  return {
+    provider,
+    model: `google/${baseModel}`,
+    configured: Boolean(environment.AI_GATEWAY_API_KEY?.trim() || environment.VERCEL === "1" || environment.VERCEL_OIDC_TOKEN?.trim()),
+    authentication: environment.AI_GATEWAY_API_KEY?.trim() ? "gateway-api-key" : "vercel-oidc",
+  };
+}
+
+export async function gatewayBearerToken(
+  environment: Partial<NodeJS.ProcessEnv> = process.env,
+  obtainOidcToken: () => Promise<string> = async () => {
+    const { getVercelOidcToken } = await import("@vercel/oidc");
+    return getVercelOidcToken();
+  },
+): Promise<string> {
+  // Local/CI Gateway keys are supported. Production can use the request's
+  // short-lived platform identity without a customer-provided provider key.
+  if (environment.AI_GATEWAY_API_KEY?.trim()) return environment.AI_GATEWAY_API_KEY.trim();
+  try {
+    const token = await obtainOidcToken();
+    if (!token) throw new Error("Missing OIDC token");
+    return token;
+  } catch {
+    throw new ApiError(503, "Vercel AI Gateway authentication is unavailable. On Vercel, enable project OIDC; for local development, link the project and refresh its development environment. Never paste credentials into chat.");
+  }
+}

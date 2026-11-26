@@ -10,7 +10,7 @@ import {
   jsonError,
   readJson,
 } from "@/lib/server/http";
-import { latestVerifiedCV, ownerJob } from "@/lib/server/application-data";
+import { latestVerifiedCV, ownerJob, ownerPreferences } from "@/lib/server/application-data";
 import { prepareMaterials } from "@/lib/server/gemini";
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -26,13 +26,14 @@ export async function POST(request: Request) {
         400,
         "Select a stored job and an English or French letter.",
       );
-    const [cv, job] = await Promise.all([
+    const [cv, job, preferences] = await Promise.all([
       latestVerifiedCV(owner.id),
       ownerJob(owner.id, parsed.data.jobId),
+      ownerPreferences(owner.id),
     ]);
     if (job.status === "expired")
       throw new ApiError(409, "This offer is confirmed closed.");
-    const materials = await prepareMaterials(job, cv, parsed.data.language);
+    const materials = await prepareMaterials(job, cv, parsed.data.language, preferences);
     const draft: ApplicationDraft = {
       id: randomUUID(),
       jobId: job.id,

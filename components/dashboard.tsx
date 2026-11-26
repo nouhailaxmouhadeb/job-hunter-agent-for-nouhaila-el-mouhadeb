@@ -21,6 +21,7 @@ import {
   Globe2,
   History,
   LayoutDashboard,
+  LockKeyhole,
   LoaderCircle,
   MapPin,
   Menu,
@@ -47,10 +48,11 @@ import {
   type ApplicationDraft,
 } from "@/lib/types";
 import { DEMO_JOBS } from "@/lib/demo";
-import type { SourceDefinition } from "@/lib/sources";
+import { getSourceDefinitions, type SourceDefinition } from "@/lib/sources";
 import ProfilePanel from "./profile-panel";
 import PreferencesPanel from "./preferences-panel";
 import ApplicationComposer from "./application-composer";
+import PublicWorkspaceGate, { EvaluationQueuePanel } from "./public-preview";
 
 type View =
   | "overview"
@@ -68,13 +70,9 @@ const views = [
   { id: "profile", label: "My profile & CV", icon: UserRound },
   { id: "activity", label: "Search activity", icon: History },
 ] as const;
-const sourceNames = [
-  "Welcome to the Jungle",
-  "APEC",
-  "Bayt",
-  "GulfTalent",
-  "Adzuna",
-];
+const sourceNames = getSourceDefinitions().map(source => source.name);
+type WorkspaceMode = "loading" | "owner" | "public" | "demo" | "unavailable";
+type EvaluationQueue = { items: { job_id: string; status: string; attempts: number; last_error: string | null; next_attempt_at: string; updated_at: string }[]; counts: Record<string, number>; boundedTo: number };
 const statusLabels: Record<ApplicationStatus, string> = {
   saved: "Saved",
   preparing: "Preparing",
@@ -102,6 +100,7 @@ const shortDate = (date: string | null) =>
     : "Start date unknown";
 async function api(path: string, init?: RequestInit) {
   const response = await fetch(path, {
+    cache: "no-store",
     ...init,
     headers: {
       ...(init?.body && typeof init.body === "string"
@@ -165,8 +164,18 @@ function useModalFocus() {
 
 export default function Dashboard() {
   const [view, setView] = useState<View>("overview");
-  const [demo, setDemo] = useState(true);
-  const [jobs, setJobs] = useState<Job[]>(DEMO_JOBS);
+  const [mode, setMode] = useState<WorkspaceMode>("loading");
+  const demo = mode === "demo";
+  const owner = mode === "owner";
+  const publicPreview = mode === "public";
+  const privateLocked = !owner && !demo;
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [sources, setSources] = useState<SourceDefinition[]>(getSourceDefinitions());
+  const [lastSearchAt, setLastSearchAt] = useState<string | null>(null);
+  const [evaluationQueue, setEvaluationQueue] = useState<EvaluationQueue | null>(null);
+  const [queueError, setQueueError] = useState("");
+  const [resumingQueue, setResumingQueue] = useState(false);
+  const loadGeneration = useRef(0);
   const [saved, setSaved] = useState<Record<string, ApplicationStatus>>({});
   const [preferences, setPreferences] =
     useState<Preferences>(DEFAULT_PREFERENCES);
@@ -199,59 +208,101 @@ export default function Dashboard() {
   }, []);
 
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     setLoading(true);
     setError("");
     try {
-      const session = await api("/api/session");
-      const real = Boolean(session.user);
-      setDemo(!real);
-      if (real) {
+      const explicitDemo = new URLSearchParams(window.location.search).get("demo") === "1";
+      const session = explicitDemo ? { user: null, configured: false } : await api("/api/session");
+      if (generation !== loadGeneration.current) return;
+      if (session.user) {
+        setMode("owner");
         const results = await Promise.allSettled([
-          api("/api/jobs"),
-          api("/api/saved"),
-          api("/api/preferences"),
-          api("/api/cv"),
-          api("/api/search/history"),
-          api("/api/applications"),
+          api("/api/jobs"), api("/api/saved"), api("/api/preferences"),
+          api("/api/cv"), api("/api/search/history"), api("/api/applications"),
+          api("/api/evaluate/pending"), api("/api/search/sources"),
         ]);
-        const [j, s, p, c, r, a] = results;
+        if (generation !== loadGeneration.current) return;
+        const [j, savedResult, preferencesResult, cvResult, historyResult, applicationsResult, queueResult, sourcesResult] = results;
         setJobs(j.status === "fulfilled" ? j.value.jobs : []);
-        setSaved(s.status === "fulfilled" ? s.value.saved || {} : {});
-        if (p.status === "fulfilled" && p.value.preferences)
-          setPreferences(p.value.preferences);
-        if (c.status === "fulfilled") setCV(c.value.cv);
-        if (r.status === "fulfilled") setRuns(r.value.runs || []);
-        if (a.status === "fulfilled") setDrafts(a.value.drafts || []);
-        const failures = results.filter((x) => x.status === "rejected");
-        if (failures.length)
-          setError(
-            `Some workspace data could not load. ${failures.map((x) => (x.status === "rejected" ? String(x.reason.message) : "")).join(" ")}`,
-          );
+        setSaved(savedResult.status === "fulfilled" ? savedResult.value.saved || {} : {});
+        if (preferencesResult.status === "fulfilled" && preferencesResult.value.preferences) setPreferences(preferencesResult.value.preferences);
+        setCV(cvResult.status === "fulfilled" ? cvResult.value.cv : null);
+        const history: SearchRun[] = historyResult.status === "fulfilled" ? historyResult.value.runs || [] : [];
+        setRuns(history);
+        setLastSearchAt(history.filter(run => run.completedAt && (run.status === "completed" || run.status === "partial")).map(run => run.completedAt!).sort().at(-1) || null);
+        setDrafts(applicationsResult.status === "fulfilled" ? applicationsResult.value.drafts || [] : []);
+        setEvaluationQueue(queueResult.status === "fulfilled" ? queueResult.value : null);
+        setQueueError(queueResult.status === "rejected" ? queueResult.reason.message : "");
+        if (sourcesResult.status === "fulfilled") setSources(sourcesResult.value.sources);
+        const failures = results.slice(0, 6).filter(result => result.status === "rejected");
+        if (failures.length) setError(`Some workspace data could not load. ${failures.map(result => result.status === "rejected" ? String(result.reason.message) : "").join(" ")}`);
+      } else if (session.configured && !explicitDemo) {
+        // A configured app never substitutes fictional listings for a signed-out visitor.
+        setMode("public");
+        setJobs([]); setSaved({}); setCV(null); setDrafts([]); setRuns([]);
+        setPreferences(DEFAULT_PREFERENCES); setEvaluationQueue(null); setQueueError("");
+        setSort("newest"); setMinScore(0);
+        const discovery = await api("/api/discovery");
+        if (generation !== loadGeneration.current) return;
+        setJobs((discovery.jobs || []).map((job: Job) => { const { evaluation: _privateEvaluation, ...posting } = job; return { ...posting, demo: false }; }));
+        setRuns(discovery.runs || []);
+        setSources(discovery.sources || getSourceDefinitions());
+        setLastSearchAt(discovery.lastSearchAt || null);
       } else {
-        setJobs(DEMO_JOBS);
-        setCV(null);
-        setRuns([]);
-        setDrafts([]);
+        setMode("demo"); setJobs(DEMO_JOBS); setCV(null); setRuns([]); setDrafts([]); setSaved({});
+        setLastSearchAt(null); setEvaluationQueue(null); setQueueError("");
+        setPreferences(DEFAULT_PREFERENCES);
         try {
-          const stored = JSON.parse(
-            localStorage.getItem("nouhaila-demo-workspace") || "{}",
-          );
-          if (stored.saved && typeof stored.saved === "object")
-            setSaved(stored.saved);
-          if (stored.preferences?.locations?.length)
-            setPreferences(stored.preferences);
-        } catch {
-          /* A damaged demo workspace should not prevent opening the dashboard. */
-        }
+          const stored = JSON.parse(localStorage.getItem("nouhaila-demo-workspace") || "{}");
+          if (stored.saved && typeof stored.saved === "object") setSaved(stored.saved);
+          if (stored.preferences?.locations?.length) setPreferences(stored.preferences);
+        } catch { /* A damaged sample workspace must not block opening the app. */ }
       }
-    } catch {
-      setError(
-        "Could not check the connection. You are viewing clearly labeled sample data.",
-      );
+    } catch (cause) {
+      if (generation !== loadGeneration.current) return;
+      setJobs([]); setSaved({}); setCV(null); setDrafts([]); setRuns([]); setLastSearchAt(null); setEvaluationQueue(null);
+      // Connection failures must never fall back to sample jobs in a live workspace.
+      setMode(current => current === "public" ? "public" : "unavailable");
+      setError(cause instanceof Error ? cause.message : "The workspace connection could not be checked. No sample data has been substituted.");
     } finally {
-      setLoading(false);
+      if (generation === loadGeneration.current) setLoading(false);
     }
   }, []);
+
+  const refreshQueue = useCallback(async () => {
+    try { setEvaluationQueue(await api("/api/evaluate/pending")); setQueueError(""); }
+    catch (cause) { setQueueError(cause instanceof Error ? cause.message : "Evaluation status is unavailable."); }
+  }, []);
+  useEffect(() => {
+    if (!owner) return;
+    let active = true;
+    const refresh = async () => {
+      const [queue, listings] = await Promise.allSettled([api("/api/evaluate/pending"), api("/api/jobs")]);
+      if (!active) return;
+      if (queue.status === "fulfilled") { setEvaluationQueue(queue.value); setQueueError(""); }
+      else setQueueError(queue.reason instanceof Error ? queue.reason.message : "Evaluation status is unavailable.");
+      if (listings.status === "fulfilled") {
+        const updated: Job[] = listings.value.jobs || [];
+        setJobs(updated);
+        setDetail(current => current ? updated.find(job => job.id === current.id) || current : null);
+      }
+    };
+    const timer = setInterval(() => void refresh(), 30_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [owner, cv?.id, refreshQueue]);
+  const signIn = useCallback(() => {
+    setDetail(null); setComposing(null); setImporting(false);
+    notify("Sign in as the owner to use your private CV, scores and application tools.");
+    navigate("settings");
+  }, [navigate, notify]);
+  const resumeEvaluations = async () => {
+    if (!owner) { signIn(); return; }
+    setResumingQueue(true);
+    try { const result = await api("/api/evaluate/pending", { method: "POST", body: "{}" }); notify(result.message || `${result.resumed} evaluations resumed.`); await refreshQueue(); }
+    catch (cause) { notify(cause instanceof Error ? cause.message : "The queue could not be resumed."); }
+    finally { setResumingQueue(false); }
+  };
 
   useEffect(() => {
     void load();
@@ -294,6 +345,7 @@ export default function Dashboard() {
   }, [notice]);
 
   const updateSaved = async (job: Job, status: ApplicationStatus | null) => {
+    if (privateLocked) { signIn(); return; }
     const previous = saved;
     setSaved((current) => {
       const next = { ...current };
@@ -318,6 +370,8 @@ export default function Dashboard() {
     }
   };
   const runSearch = async () => {
+    if (publicPreview) { await load(); return; }
+    if (privateLocked) { signIn(); return; }
     if (demo) {
       notify(
         "Connect your account and an authorized job source in Settings to run a real search.",
@@ -343,6 +397,7 @@ export default function Dashboard() {
     }
   };
   const evaluate = async (job: Job) => {
+    if (privateLocked) { signIn(); return; }
     if (demo) {
       notify(
         "Sample scores are illustrative. Upload and verify your CV in the connected workspace for a real evaluation.",
@@ -536,12 +591,20 @@ export default function Dashboard() {
                   Connect workspace <ArrowUpRight size={13} />
                 </button>
               </>
-            ) : (
+            ) : owner ? (
               <>
                 <strong>Private workspace</strong>
                 <span>Your CV and applications are visible only to you.</span>
                 <ShieldCheck size={15} />
               </>
+            ) : publicPreview ? (
+              <>
+                <strong>Live job feed</strong>
+                <span>Real public postings. CV, compatibility scores and applications stay private.</span>
+                <button onClick={signIn}>Owner sign-in <LockKeyhole size={13} /></button>
+              </>
+            ) : (
+              <><strong>{loading ? "Opening workspace…" : "Workspace unavailable"}</strong><span>Checking the private connection and public job feed.</span></>
             )}
           </div>
           {error && (
@@ -591,7 +654,7 @@ export default function Dashboard() {
               </h1>
               <p>
                 {view === "overview"
-                  ? "Welcome back, Nouhaila. Let’s get you closer to the right internship."
+                  ? publicPreview ? "Explore current opportunities collected for Nouhaila’s internship search." : "Welcome back, Nouhaila. Let’s get you closer to the right internship."
                   : view === "discover"
                     ? "Focused on the roles, places and skills that move you forward."
                     : view === "saved"
@@ -616,24 +679,31 @@ export default function Dashboard() {
                 ) : (
                   <Sparkles size={16} />
                 )}{" "}
-                {running ? "Searching…" : "Run a search"}
+                {running ? "Searching…" : publicPreview ? "Refresh job feed" : "Run a search"}
                 <ArrowUpRight size={16} />
               </button>
             )}
           </div>
 
-          {view === "profile" ? (
+          {owner && ["overview", "discover", "profile", "settings"].includes(view) && (
+            <EvaluationQueuePanel counts={evaluationQueue?.counts || {}} error={queueError} blockedReason={evaluationQueue?.items.find(item => item.status === "blocked")?.last_error || null} resuming={resumingQueue} onResume={() => void resumeEvaluations()} />
+          )}
+
+          {privateLocked && (view === "profile" || view === "saved" || view === "applications") ? (
+            <PublicWorkspaceGate section={view} onSignIn={signIn} onDiscover={() => navigate("discover")} />
+          ) : view === "profile" ? (
             <ProfilePanel
               cv={cv}
               demo={demo}
-              onChange={setCV}
+              onChange={(next) => { setCV(next); setJobs(current => current.map(job => ({ ...job, evaluation: undefined }))); if (owner) void refreshQueue(); }}
               onNotice={notify}
             />
           ) : view === "settings" ? (
             <PreferencesPanel
               preferences={preferences}
-              onChange={setPreferences}
+              onChange={(next) => { setPreferences(next); if (owner) { setJobs(current => current.map(job => ({ ...job, evaluation: undefined }))); void refreshQueue(); } }}
               demo={demo}
+              readOnly={privateLocked}
               onNotice={notify}
             />
           ) : view === "activity" ? (
@@ -696,24 +766,24 @@ export default function Dashboard() {
                     }
                   />
                   <Stat
-                    label={demo ? "SAMPLE STRONG MATCHES" : "STRONG MATCHES"}
-                    value={highMatch}
+                    label={publicPreview ? "PRIVATE CV MATCHES" : demo ? "SAMPLE STRONG MATCHES" : "STRONG MATCHES"}
+                    value={publicPreview ? "—" : highMatch}
                     icon={Target}
-                    note="Compatibility score of 8+"
-                    accent
+                    note={publicPreview ? "Available in Nouhaila’s private workspace" : "Compatibility score of 8+"}
+                    accent={!publicPreview}
                   />
                   <Stat
                     label="SAVED FOR LATER"
-                    value={savedCount}
+                    value={publicPreview ? "—" : savedCount}
                     icon={Bookmark}
-                    note="Your considered shortlist"
+                    note={publicPreview ? "Owner sign-in required" : "Your considered shortlist"}
                   />
                   <Stat
                     label="APPLICATIONS TRACKED"
-                    value={demo ? 0 : applicationCount}
+                    value={publicPreview ? "—" : demo ? 0 : applicationCount}
                     icon={Send}
                     note={
-                      demo
+                      publicPreview ? "Owner sign-in required" : demo
                         ? "No emails sent in demo mode"
                         : "Includes manually tracked applications"
                     }
@@ -742,7 +812,7 @@ export default function Dashboard() {
                     </div>
                     <button
                       className="text-button import-button"
-                      onClick={() => setImporting(true)}
+                      onClick={() => privateLocked ? signIn() : setImporting(true)}
                     >
                       <Plus size={15} />
                       Import a job
@@ -798,19 +868,20 @@ export default function Dashboard() {
                           onChange={(e) => setSource(e.target.value)}
                         >
                           <option>All sources</option>
-                          {sourceNames.map((s) => (
-                            <option key={s}>{s}</option>
+                          {sources.map((item) => (
+                            <option key={item.id}>{item.name}</option>
                           ))}
                         </select>
                       </label>
                       <label>
-                        Minimum score: {minScore || "Any"}
+                        {publicPreview ? "Compatibility scores are private" : `Minimum score: ${minScore || "Any"}`}
                         <input
                           type="range"
                           min="0"
                           max="10"
                           step="1"
                           value={minScore}
+                          disabled={privateLocked}
                           onChange={(e) => setMinScore(Number(e.target.value))}
                         />
                       </label>
@@ -857,7 +928,7 @@ export default function Dashboard() {
                         value={sort}
                         onChange={(e) => setSort(e.target.value)}
                       >
-                        <option value="match">Best match</option>
+                        <option value="match" disabled={privateLocked}>Best match</option>
                         <option value="newest">Newest first</option>
                       </select>
                       <ArrowDown size={12} />
@@ -900,7 +971,7 @@ export default function Dashboard() {
                             ? "Open a job, then prepare your materials or update its status."
                             : jobs.length
                               ? "Try a broader role, location or compatibility score."
-                              : "Connect an authorized source or import a posting you’re allowed to use."}
+                              : publicPreview ? "No collected postings are available yet. Search activity shows the latest source checks." : "Connect an authorized source or import a posting you’re allowed to use."}
                       </p>
                       <button
                         className="button secondary"
@@ -938,6 +1009,7 @@ export default function Dashboard() {
                           onOpen={() => setDetail(job)}
                           onStatus={(status) => void updateSaved(job, status)}
                           pipeline={view === "applications"}
+                          privateLocked={privateLocked}
                         />
                       ))}
                     </div>
@@ -948,7 +1020,7 @@ export default function Dashboard() {
                       <span>
                         {demo
                           ? "Every listing above is fictional. Real opportunities appear after you connect a source."
-                          : "Scores support your judgment. Always review the original posting."}
+                          : publicPreview ? "Public posting details only. Personal evaluations require owner sign-in. Always review the original posting." : "Scores support your judgment. Always review the original posting."}
                       </span>
                     </div>
                   )}
@@ -979,7 +1051,7 @@ export default function Dashboard() {
                           <MapPin size={12} />
                           Dubai, UAE
                         </span>
-                        <span>JAN 2027</span>
+                        <span>{new Date(`${preferences.startDate}T12:00:00Z`).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "Europe/Paris" }).toUpperCase()}</span>
                       </div>
                     </div>
                     <div className="side-panel search-focus">
@@ -1033,20 +1105,20 @@ export default function Dashboard() {
                         </span>
                       </div>
                       <h3>
-                        {cv?.verified
+                        {privateLocked ? "A private foundation." : cv?.verified
                           ? "Your experience, verified."
                           : "Better matches start with you."}
                       </h3>
                       <p>
-                        {cv?.verified
+                        {privateLocked ? "Nouhaila’s CV and verified qualifications stay in her authenticated workspace." : cv?.verified
                           ? `${cv.fileName} is ready for evidence-based evaluations.`
                           : "Add your CV to turn possibilities into personal recommendations."}
                       </p>
                       <button
                         className="text-button"
-                        onClick={() => navigate("profile")}
+                        onClick={() => privateLocked ? signIn() : navigate("profile")}
                       >
-                        {cv ? "Review my profile" : "Add my CV"}
+                        {privateLocked ? "Owner sign-in" : cv ? "Review my profile" : "Add my CV"}
                         <ArrowRight size={14} />
                       </button>
                     </div>
@@ -1055,6 +1127,7 @@ export default function Dashboard() {
                       <div>
                         <strong>Four times a day. Paris time.</strong>
                         <span>08:00 · 12:00 · 16:00 · 20:00</span>
+                        {!demo && <span>Last search: {lastSearchAt ? new Date(lastSearchAt).toLocaleString("en-GB", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }) : "No completed search yet"}</span>}
                         <button onClick={() => navigate("activity")}>
                           {demo ? "Setup required" : "View scheduling status"}
                           <ArrowUpRight size={11} />
@@ -1099,14 +1172,16 @@ export default function Dashboard() {
             void updateSaved(detail, saved[detail.id] ? null : "saved")
           }
           onPrepare={() => {
+            if (privateLocked) { signIn(); return; }
             setComposing(detail);
             setDetail(null);
           }}
           onEvaluate={() => void evaluate(detail)}
           onStatus={(status) => void updateSaved(detail, status)}
+          privateLocked={privateLocked}
         />
       )}
-      {composing && (
+      {composing && !privateLocked && (
         <ApplicationComposer
           job={composing}
           initialDraft={drafts.find((d) => d.jobId === composing.id)}
@@ -1118,7 +1193,7 @@ export default function Dashboard() {
           onNotice={notify}
         />
       )}
-      {importing && (
+      {importing && !privateLocked && (
         <ImportDialog
           demo={demo}
           onClose={() => setImporting(false)}
@@ -1138,7 +1213,7 @@ function Stat({
   accent,
 }: {
   label: string;
-  value: number;
+  value: number | string;
   icon: typeof Search;
   note: string;
   accent?: boolean;
@@ -1150,7 +1225,7 @@ function Stat({
         <Icon size={16} strokeWidth={1.5} />
       </div>
       <div className="stat-value">
-        {String(value).padStart(2, "0")}
+        {typeof value === "number" ? String(value).padStart(2, "0") : value}
         {accent && (
           <span className="stat-tag">
             <Sparkles size={11} />
@@ -1169,6 +1244,7 @@ function JobCard({
   onOpen,
   onStatus,
   pipeline,
+  privateLocked = false,
 }: {
   job: Job;
   saved?: ApplicationStatus;
@@ -1176,6 +1252,7 @@ function JobCard({
   onOpen: () => void;
   onStatus: (status: ApplicationStatus) => void;
   pipeline?: boolean;
+  privateLocked?: boolean;
 }) {
   const score = job.evaluation?.score;
   return (
@@ -1246,11 +1323,11 @@ function JobCard({
               <small>/10</small>
             </>
           ) : (
-            <strong>Unscored</strong>
+            <strong>{privateLocked ? "Private" : "Unscored"}</strong>
           )}
         </span>
         <span className="score-caption">
-          {job.demo
+          {privateLocked ? "Owner sign-in for CV matches" : job.demo
             ? "Sample match"
             : score != null
               ? `${job.evaluation?.confidence === "low" || job.evaluation?.unknowns.length ? "Provisional" : "Compatibility"} score`
@@ -1361,6 +1438,7 @@ function JobDetails({
   onPrepare,
   onEvaluate,
   onStatus,
+  privateLocked = false,
 }: {
   job: Job;
   saved?: ApplicationStatus;
@@ -1369,6 +1447,7 @@ function JobDetails({
   onPrepare: () => void;
   onEvaluate: () => void;
   onStatus: (status: ApplicationStatus) => void;
+  privateLocked?: boolean;
 }) {
   const evaluation = job.evaluation;
   const modalRef = useModalFocus();
@@ -1446,7 +1525,7 @@ function JobDetails({
         <div className="detail-actions">
           <button className="button primary" onClick={onPrepare}>
             <FileText size={15} />
-            Prepare application
+            {privateLocked ? "Sign in to prepare" : "Prepare application"}
           </button>
           <button className="button secondary" onClick={onSave}>
             <Bookmark size={15} fill={saved ? "currentColor" : "none"} />
@@ -1455,7 +1534,7 @@ function JobDetails({
           {!job.demo && (
             <button className="button secondary" onClick={onEvaluate}>
               <Sparkles size={15} />
-              {evaluation ? "Re-evaluate" : "Evaluate with my CV"}
+              {privateLocked ? "Sign in for CV evaluation" : evaluation ? "Re-evaluate" : "Evaluate with my CV"}
             </button>
           )}
         </div>
@@ -1487,6 +1566,7 @@ function JobDetails({
               ))}
           </div>
         )}
+        {privateLocked && <div className="sample-notice"><LockKeyhole size={15} />Personal compatibility scores, CV evidence and application tracking are available only in Nouhaila’s private workspace.</div>}
         <div className="detail-section">
           <h3>About the opportunity</h3>
           <p className="posting-text">{job.description}</p>
@@ -1574,7 +1654,7 @@ function JobDetails({
             </details>
           </>
         )}
-        <div className="detail-section">
+        {!privateLocked && <div className="detail-section">
           <h3>Keep your next step visible</h3>
           <label className="pipeline-status">
             Tracking status
@@ -1592,12 +1672,12 @@ function JobDetails({
               ))}
             </select>
           </label>
-          <small className="verification-note">
-            {job.demo
-              ? "Sample listing — never searched or verified."
-              : `Discovered ${prettyDate(job.discoveredAt)} · Last verified: ${job.lastVerifiedAt ? prettyDate(job.lastVerifiedAt) : "Not verified"}`}
-          </small>
-        </div>
+        </div>}
+        <small className="verification-note">
+          {job.demo
+            ? "Sample listing — never searched or verified."
+            : `Discovered ${prettyDate(job.discoveredAt)} · Last verified: ${job.lastVerifiedAt ? prettyDate(job.lastVerifiedAt) : "Not verified"}`}
+        </small>
       </section>
     </div>
   );
@@ -1726,8 +1806,8 @@ function Activity({
       <div className="side-panel">
         <div className="section-title">
           <div>
-            <h2>Five sources. Clear expectations.</h2>
-            <p>Source access is shown honestly. No unauthorized scraping.</p>
+            <h2>Five automatic sources. Clear expectations.</h2>
+            <p>{sources.filter(source => source.automatic).length || 5} public employer feeds, plus optional imports. Coverage is limited to selected employers.</p>
           </div>
         </div>
         {sourceError && (

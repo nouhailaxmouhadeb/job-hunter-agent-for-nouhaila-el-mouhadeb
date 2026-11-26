@@ -1,0 +1,142 @@
+.gate  {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 52px 28px;
+  border: 1px solid #2c3e34;
+  border-radius: 18px;
+  background: linear-gradient(135deg,rgba(27,43,34,.82),rgba(14,24,18,.96));
+  max-width: 850px;
+  margin: 0 auto;
+}
+
+.lock  {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 70px;
+  height: 70px;
+  background: #213b2b;
+  border: 1px solid #3f674d;
+  border-radius: 20px;
+  color: #b0f1cf;
+  margin-bottom: 24px;
+}
+
+.eyebrow  {
+  color: #b0f1cf!important;
+  letter-spacing: 1.6px;
+  font-size: 10px!important;
+  font-weight: 650;
+  margin: 0 0 12px!important;
+}
+
+.gate h2  {
+  font-size: 27px;
+  letter-spacing: -.7px;
+  font-weight: 550;
+  color: #e9f3ed;
+  margin: 0 0 14px;
+}
+
+.gate p  {
+  color: #9db4a6;
+  font-size: 14px;
+  line-height: 1.85;
+  max-width: 580px;
+  margin: 0 0 24px;
+}
+
+.actions  {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.note  {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: #8aa595;
+  font-size: 11px;
+  margin-top: 25px;
+}
+
+@media(max-width:600px)  {
+  .gate  {
+    padding: 35px 20px;
+  }
+  .gate h2  {
+    font-size: 23px;
+  }
+  .actions  {
+    flex-direction: column;
+    width: 100%;
+  }
+  .actions button  {
+    width: 100%;
+  }
+}
+
+.queue  {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid #345342;
+  border-radius: 14px;
+  background: rgba(23,44,31,.65);
+  margin-bottom: 24px;
+  color: #a8d1b8;
+}
+
+.queue>svg  {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.queue>div  {
+  flex: 1;
+  min-width: 0;
+}
+
+.queue strong  {
+  font-size: 13px;
+  color: #d8ecdf;
+}
+
+.queue p  {
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 5px 0;
+}
+
+.queue small  {
+  display: block;
+  font-size: 11px;
+  color: #9bb5a5;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.queue button  {
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+@media(max-width:600px)  {
+  .queue  {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+  .queue>div  {
+    flex-basis: calc(100% - 40px);
+  }
+  .queue button  {
+    margin-left: 32px;
+    max-width: calc(100% - 32px);
+  }
+}

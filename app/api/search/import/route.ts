@@ -9,6 +9,7 @@ import {
   normalizedImportedUrl,
   sanitizeImportedText,
   storeJob,
+  queueStoredJobEvaluation,
 } from "@/lib/server/collector";
 import {
   ApiError,
@@ -117,10 +118,22 @@ export async function POST(request: Request) {
       demo: false,
     };
     const result = await storeJob(owner.id, job);
+    let evaluationQueued = false;
+    let warning: string | undefined;
+    if (result.changed) {
+      try {
+        await queueStoredJobEvaluation(owner.id, result.id);
+        evaluationQueued = true;
+      } catch {
+        warning = "The posting was saved, but its evaluation could not be queued. Resume evaluations from your private workspace.";
+      }
+    }
     return NextResponse.json(
       {
         job: { ...job, id: result.id },
         added: result.added,
+        evaluationQueued,
+        warning,
         message:
           "Imported supplied text without fetching the URL. Posting activity and completeness have not been verified.",
       },

@@ -8,9 +8,38 @@ export interface SourceDefinition {
   status: "ready" | "not_configured" | "manual_only" | "permission_required";
   description: string;
   termsUrl: string;
+  automatic?: boolean;
+  documentationUrl?: string;
 }
 
+export const DEFAULT_AUTOMATED_SOURCES: SourceName[] = ["Lever", "Ashby", "Greenhouse", "SmartRecruiters", "Recruitee"];
+
 export const SOURCE_DEFINITIONS: SourceDefinition[] = [
+  {
+    id: "lever", name: "Lever", regions: ["Paris"], mode: "api", status: "ready", automatic: true,
+    description: "Documented public employer feeds: Vestiaire Collective, Ekimetrics and Deliverect. Actual city and internship evidence are preserved; first collection is verified in search history.",
+    termsUrl: "https://github.com/lever/postings-api", documentationUrl: "https://github.com/lever/postings-api",
+  },
+  {
+    id: "ashby", name: "Ashby", regions: ["Paris", "Dubai"], mode: "api", status: "ready", automatic: true,
+    description: "Public listed-job feeds: Back Market, Voodoo, Ziina and Checkout.com. Unlisted jobs are excluded. Full-time alone never means a permanent contract.",
+    termsUrl: "https://developers.ashbyhq.com/docs/public-job-posting-api", documentationUrl: "https://developers.ashbyhq.com/docs/public-job-posting-api",
+  },
+  {
+    id: "greenhouse", name: "Greenhouse", regions: ["Paris", "Dubai"], mode: "api", status: "ready", automatic: true,
+    description: "Documented public job-board API: Artefact, Deliveroo, Sotheby's and Mirakl. Published descriptions and original application links only; no candidate data.",
+    termsUrl: "https://docs.greenhouse.io/job-board", documentationUrl: "https://docs.greenhouse.io/job-board",
+  },
+  {
+    id: "smartrecruiters", name: "SmartRecruiters", regions: ["Paris", "Dubai"], mode: "api", status: "ready", automatic: true,
+    description: "Accor public Posting API, filtered to Paris, Issy-les-Moulineaux and Dubai. Nearby Paris keeps its actual city; bounded pagination and incomplete coverage are reported.",
+    termsUrl: "https://developers.smartrecruiters.com/docs/posting-api", documentationUrl: "https://developers.smartrecruiters.com/docs/authentication",
+  },
+  {
+    id: "recruitee", name: "Recruitee", regions: ["Paris"], mode: "api", status: "ready", automatic: true,
+    description: "Official published XML feeds from AMI PARIS and Focus Entertainment. XML is exempt from the Careers API token deadline; mailbox and candidate fields are discarded.",
+    termsUrl: "https://support.recruitee.com/en/articles/8213076-faq-api", documentationUrl: "https://docs.recruitee.com/reference/authentication-1",
+  },
   {
     id: "wttj",
     name: "Welcome to the Jungle",
@@ -92,6 +121,11 @@ const SOURCE_HOSTS: Record<SourceName, string[]> = {
   Bayt: ["bayt.com"],
   GulfTalent: ["gulftalent.com"],
   Adzuna: ["adzuna.fr", "adzuna.com", "adzuna.co.uk"],
+  Lever: ["jobs.lever.co", "jobs.eu.lever.co"],
+  Ashby: ["jobs.ashbyhq.com"],
+  Greenhouse: ["boards.greenhouse.io", "job-boards.greenhouse.io", "boards.eu.greenhouse.io"],
+  SmartRecruiters: ["jobs.smartrecruiters.com"],
+  Recruitee: ["recruitee.com"],
 };
 
 /** Validate links without visiting them. No user-controlled URL is ever fetched. */
@@ -105,10 +139,10 @@ export function isAllowedSourceUrl(source: SourceName, input: string): boolean {
       parsed.port
     )
       return false;
-    return SOURCE_HOSTS[source].some(
+    return SOURCE_HOSTS[source]?.some(
       (host) =>
         parsed.hostname === host || parsed.hostname.endsWith(`.${host}`),
-    );
+    ) ?? false;
   } catch {
     return false;
   }

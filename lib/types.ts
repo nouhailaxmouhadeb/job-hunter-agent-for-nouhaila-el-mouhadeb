@@ -3,7 +3,12 @@ export type SourceName =
   | "APEC"
   | "Bayt"
   | "GulfTalent"
-  | "Adzuna";
+  | "Adzuna"
+  | "Lever"
+  | "Ashby"
+  | "Greenhouse"
+  | "SmartRecruiters"
+  | "Recruitee";
 export type ApplicationStatus =
   | "saved"
   | "preparing"

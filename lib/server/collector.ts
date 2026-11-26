@@ -13,8 +13,13 @@ import { extractPostingDetails } from "../posting-details";
 import { adminDb } from "./db";
 import { ApiError } from "./http";
 import { enqueueEvaluation, evaluationQueueConfigured } from "./task-queue";
+import { enqueuePendingEvaluation } from "./evaluation-queue";
+import { PUBLIC_ADAPTERS, type FetchContext, type SourceFetchResult, type SourcePosting } from "./sources";
+import { prioritize } from "./sources/shared";
+import { boardConfigurationError, type PublicSource } from "./sources/config";
 
 type StoredJob = Job & {
+  sourceRecord?: { id: string; board: string; detailsCheckedAt?: string };
   sourceLinks?: { source: SourceName; url: string | null }[];
 };
 interface ExistingRow {
@@ -220,6 +225,7 @@ export async function storeJob(
       existing.data.evaluation
     )
       next.evaluation = existing.data.evaluation;
+    const changed = samePrimary && existing.content_hash !== hash;
     const { error } = await db
       .from("jobs")
       .update({
@@ -230,11 +236,9 @@ export async function storeJob(
       .eq("id", existing.id)
       .eq("owner_id", ownerId);
     if (error) throw new ApiError(500, "Could not refresh the saved listing.");
-    return {
-      added: false,
-      id: existing.id,
-      changed: samePrimary && existing.content_hash !== hash,
-    };
+    existing.data = next;
+    if (samePrimary) existing.content_hash = hash;
+    return { added: false, id: existing.id, changed };
   }
   const stored: StoredJob = {
     ...incoming,
@@ -271,161 +275,187 @@ export async function storeJob(
   return { added: true, id: incoming.id, changed: true };
 }
 
-export async function collectJobs(
-  ownerId: string,
-  slotKey: string | null = null,
-): Promise<SearchRun & { duplicate?: boolean }> {
-  if (!adzunaConfigured())
-    throw new ApiError(
-      503,
-      "No automated source is connected. Configure authorized Adzuna access; other sources currently support permitted manual imports only.",
-    );
+export async function queueStoredJobEvaluation(ownerId: string, jobId: string, revision = 'initial'): Promise<'cloud' | 'native'> {
+  if (evaluationQueueConfigured()) {
+    try { if (await enqueueEvaluation(ownerId, jobId, revision)) return 'cloud'; } catch { /* A durable native task is the fallback, never a lost evaluation. */ }
+  }
+  await enqueuePendingEvaluation(ownerId, jobId);
+  return 'native';
+}
+
+type CollectedSource = Omit<SourceFetchResult, 'source'> & { source: SourceName };
+const PER_SOURCE_STORE_LIMIT = 20;
+const RUN_STORE_LIMIT = 100;
+
+async function collectAdzuna(context: FetchContext): Promise<CollectedSource> {
+  const result: CollectedSource = { source: 'Adzuna', fetched: 0, postings: [], complete: false, errors: [], boards: [], activeIds: {} };
+  if (!context.preferences.locations.some(location => /paris/i.test(location))) {
+    result.errors.push('The optional France API does not cover your selected locations.');
+    return result;
+  }
+  const seen = new Set<string>();
+  for (const role of [...new Set(context.preferences.roles)].slice(0, 7)) {
+    try {
+      const rows = await fetchAdzuna(role);
+      result.fetched += rows.length;
+      for (const raw of rows) {
+        const job = toJob(raw, role);
+        if (!job) continue;
+        const id = `fr:${raw.id ?? job.sourceUrl}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        result.postings.push({ job, sourceId: id, board: 'fr' });
+      }
+    } catch (error) { result.errors.push(error instanceof ApiError ? error.message : 'The optional Adzuna query failed.'); }
+  }
+  // This optional endpoint reads only page one for each role: absence must never imply expiry.
+  result.boards.push({ board: 'fr', fetched: result.fetched, complete: false });
+  return result;
+}
+
+async function refreshPublishedPresence(ownerId: string, knownRows: ExistingRow[], result: CollectedSource): Promise<number> {
+  let noLongerReturned = 0;
+  const now = new Date().toISOString();
+  const db = adminDb();
+  let checked = 0;
+  const oldestFirst = [...knownRows].sort((a, b) => (a.data.lastVerifiedAt ?? "").localeCompare(b.data.lastVerifiedAt ?? ""));
+  for (const row of oldestFirst) {
+    if (checked >= 50) break;
+    if (row.data.source !== result.source || !row.data.sourceRecord) continue;
+    const identity = row.data.sourceRecord;
+    const active = result.activeIds[identity.board];
+    if (!active) continue; // Never inspect absence in a failed, filtered, or incomplete feed.
+    const present = active.includes(identity.id);
+    if (present && row.data.lastVerifiedAt && Date.now() - Date.parse(row.data.lastVerifiedAt) < 5 * 60_000) continue;
+    checked++;
+    const evidence = (row.data.detailsEvidence ?? []).filter(item => !item.startsWith('Publication presence:'));
+    let next: StoredJob;
+    if (present) {
+      next = { ...row.data, lastVerifiedAt: now, ...(row.data.status === 'unknown' && row.data.detailsEvidence?.some(item => item.startsWith('Publication presence:')) ? { status: 'active' as const } : {}), detailsEvidence: evidence };
+    } else {
+      noLongerReturned++;
+      next = { ...row.data, status: row.data.status === 'expired' ? 'expired' : 'unknown', detailsEvidence: [...evidence, `Publication presence: no longer returned by the complete ${result.source} published-job feed as of ${now}. Closure is not independently confirmed.`] };
+    }
+    const { error } = await db.from('jobs').update({ data: next, updated_at: now }).eq('id', row.id).eq('owner_id', ownerId);
+    if (error) throw new ApiError(500, 'Could not record publication-presence checks.');
+    row.data = next;
+  }
+  return noLongerReturned;
+}
+
+export async function collectJobs(ownerId: string, slotKey: string | null = null): Promise<SearchRun & { duplicate?: boolean; sources?: SearchRun[] }> {
   const db = adminDb();
   const now = new Date().toISOString();
-  // Recover interrupted serverless executions only after twice the maximum route duration.
   const staleBefore = new Date(Date.now() - 10 * 60_000).toISOString();
-  const { error: staleError } = await db
-    .from("search_runs")
-    .update({
-      status: "failed",
-      completed_at: now,
-      message:
-        "The previous run timed out before recording completion. Existing jobs were preserved.",
-    })
-    .eq("owner_id", ownerId)
-    .eq("status", "running")
-    .lt("started_at", staleBefore);
-  if (staleError)
-    throw new ApiError(500, "Could not check prior collection state.");
-  const run: SearchRun = {
-    id: randomUUID(),
-    startedAt: now,
-    completedAt: null,
-    status: "running",
-    source: "Adzuna",
-    found: 0,
-    added: 0,
-    message:
-      "Collecting official API results. Other sources are not being searched.",
-  };
-  const { error: claimError } = await db.from("search_runs").insert({
-    id: run.id,
-    owner_id: ownerId,
-    slot_key: slotKey,
-    source: run.source,
-    status: run.status,
-    found: 0,
-    added: 0,
-    message: run.message,
-    started_at: now,
-  });
-  if (claimError?.code === "23505" && slotKey) {
-    const { data } = await db
-      .from("search_runs")
-      .select("*")
-      .eq("owner_id", ownerId)
-      .eq("slot_key", slotKey)
-      .single();
-    if (data) return { ...fromRunRow(data), duplicate: true };
-    throw new ApiError(409, "This time slot has already been claimed.");
-  }
-  if (claimError)
-    throw new ApiError(500, "Could not record the collection run.");
-  try {
-    const { data: preferenceRow, error: preferenceError } = await db
-      .from("preferences")
-      .select("data")
-      .eq("owner_id", ownerId)
-      .maybeSingle();
-    if (preferenceError)
-      throw new ApiError(500, "Could not read search preferences.");
-    const preferences = (preferenceRow?.data ??
-      DEFAULT_PREFERENCES) as Preferences;
-    if (!preferences.locations.some((location) => /paris/i.test(location))) {
-      run.status = "completed";
-      run.message =
-        "Skipped: the connected France API does not cover your selected locations. No Dubai API is connected.";
-    } else {
-      const roles = [...new Set(preferences.roles)].slice(0, 7);
-      let failures = 0;
-      let queued = 0;
-      let queueFailures = 0;
-      const { data: existingRows, error: existingError } = await db
-        .from("jobs")
-        .select("id,data,canonical_key,content_hash")
-        .eq("owner_id", ownerId)
-        .order("created_at", { ascending: false })
-        .limit(1000);
-      if (existingError)
-        throw new ApiError(500, "Could not read listing identities.");
-      const knownRows = (existingRows ?? []) as ExistingRow[];
-      const observed = new Set<string>();
-      for (const role of roles) {
-        if (run.found >= 50) break;
-        let listings: AdzunaListing[];
-        try {
-          listings = await fetchAdzuna(role);
-        } catch (error) {
-          failures++;
-          if (error instanceof ApiError && error.status === 429) break;
-          continue;
-        }
-        for (const raw of listings) {
-          if (run.found >= 50) break;
-          const job = toJob(raw, role);
-          if (!job) continue;
-          const key = listingKey(job.source, raw.id, job.sourceUrl);
-          if (observed.has(key)) continue;
-          observed.add(key);
-          run.found++;
-          const result = await storeJob(ownerId, job, raw.id, knownRows);
-          if (result.added) run.added++;
-          if (result.changed && evaluationQueueConfigured()) {
-            try {
-              if (await enqueueEvaluation(ownerId, result.id, contentHash(job)))
-                queued++;
-            } catch {
-              queueFailures++;
-            }
-          }
-        }
-      }
-      run.status =
-        failures || queueFailures
-          ? run.found > 0
-            ? "partial"
-            : "failed"
-          : "completed";
-      const evaluationMessage = evaluationQueueConfigured()
-        ? `${queued} evaluations queued${queueFailures ? `; ${queueFailures} enqueue failures (evaluate manually)` : ""}. `
-        : "Automatic evaluation queue is not configured; evaluations are available on demand after CV verification. ";
-      run.message = `${run.found} unique API listings checked (50-listing run cap); ${run.added} added. ${failures ? `${failures} query group(s) failed or were rate limited. ` : ""}${evaluationMessage}Other sources were not searched. Results use provider descriptions, which may be incomplete. Expiry is not inferred from absence.`;
+  const { error: staleError } = await db.from('search_runs').update({ status: 'failed', completed_at: now, message: 'The prior execution timed out. Existing jobs were preserved.' }).eq('owner_id', ownerId).eq('status', 'running').lt('started_at', staleBefore);
+  if (staleError) throw new ApiError(500, 'Could not check prior collection state.');
+  const run: SearchRun = { id: randomUUID(), startedAt: now, completedAt: null, status: 'running', source: 'All sources', found: 0, added: 0, message: 'Collecting documented public employer feeds from five platforms.' };
+  const { error: claimError } = await db.from('search_runs').insert({ id: run.id, owner_id: ownerId, slot_key: slotKey, parent_run_id: null, source: run.source, status: run.status, found: 0, added: 0, message: run.message, started_at: now });
+  if (claimError?.code === '23505') {
+    if (slotKey) {
+      const { data } = await db.from('search_runs').select('*').eq('owner_id', ownerId).eq('slot_key', slotKey).maybeSingle();
+      if (data) return { ...fromRunRow(data), duplicate: true };
     }
+    throw new ApiError(409, 'Another collection run is already active. Check search history before retrying.');
+  }
+  if (claimError) throw new ApiError(500, 'Could not record this run. Apply all database migrations before enabling collection.');
+  const children: SearchRun[] = [];
+  let stored = 0;
+  try {
+    const [{ data: preferenceRow, error: preferenceError }, { data: existingRows, error: existingError }] = await Promise.all([
+      db.from('preferences').select('data').eq('owner_id', ownerId).maybeSingle(),
+      db.from('jobs').select('id,data,canonical_key,content_hash').eq('owner_id', ownerId).order('created_at', { ascending: false }).limit(1000),
+    ]);
+    if (preferenceError || existingError) throw new ApiError(500, 'Could not read preferences or existing job identities.');
+    const preferences = (preferenceRow?.data ?? DEFAULT_PREFERENCES) as Preferences;
+    const knownRows = (existingRows ?? []) as ExistingRow[];
+    const knownSourceIds = new Set(knownRows.flatMap(row => row.data.sourceRecord ? [`${row.data.source}:${row.data.sourceRecord.id}`] : []));
+    const knownCheckedAt = new Map<string, string>(knownRows.flatMap(row => row.data.sourceRecord ? [[`${row.data.source}:${row.data.sourceRecord.id}`, row.data.sourceRecord.detailsCheckedAt ?? row.data.discoveredAt] as const] : []));
+    const knownContent = new Map<string, string>(knownRows.flatMap(row => row.data.sourceRecord ? [[`${row.data.source}:${row.data.sourceRecord.id}`, row.content_hash] as const] : []));
+    const context: FetchContext = { preferences, includeParisMetro: process.env.INCLUDE_PARIS_METRO !== 'false', knownSourceIds, knownCheckedAt, deadline: Date.now() + 160_000 };
+    const adapters: { source: SourceName; fetch: (context: FetchContext) => Promise<CollectedSource> }[] = [...PUBLIC_ADAPTERS];
+    if (adzunaConfigured()) adapters.push({ source: 'Adzuna', fetch: collectAdzuna });
+    const results = await Promise.all(adapters.map(async adapter => {
+      const child: SearchRun = { id: randomUUID(), startedAt: new Date().toISOString(), completedAt: null, status: 'running', source: adapter.source, found: 0, added: 0, message: 'Reading configured documented public employer feeds.' };
+      children.push(child);
+      const { error } = await db.from('search_runs').insert({ id: child.id, owner_id: ownerId, parent_run_id: run.id, slot_key: null, source: child.source, status: child.status, found: 0, added: 0, message: child.message, started_at: child.startedAt });
+      if (error) throw new ApiError(500, 'Could not record per-source collection. Verify the source-history migration.');
+      let result: CollectedSource;
+      try {
+        result = await adapter.fetch(context);
+        if (!result.boards.length) { result.complete = false; result.errors.push(boardConfigurationError(adapter.source as PublicSource) ?? 'No employer board is configured for this source.'); }
+      } catch (error) {
+        result = { source: adapter.source, postings: [], fetched: 0, complete: false, errors: [error instanceof Error ? error.message : 'Source collection failed.'], boards: [], activeIds: {} };
+      }
+      return { child, result };
+    }));
+    for (const { child, result } of results) {
+      child.found = result.postings.length;
+      const errors = [...result.errors];
+      let retained = 0; let queued = 0; let queueFailures = 0;
+      const unscoredUnchangedIds: string[] = [];
+      const priority = (posting: SourcePosting) => {
+        const key = `${posting.job.source}:${posting.sourceId}`;
+        return !knownSourceIds.has(key) ? 0 : knownContent.get(key) !== contentHash(posting.job) ? 1 : 2;
+      };
+      const ranked = prioritize(result.postings).sort((a, b) => priority(a) - priority(b) || (knownCheckedAt.get(`${a.job.source}:${a.sourceId}`) ?? '').localeCompare(knownCheckedAt.get(`${b.job.source}:${b.sourceId}`) ?? ''));
+      const seen = new Set<string>();
+      for (const posting of ranked) {
+        if (retained >= PER_SOURCE_STORE_LIMIT || stored >= RUN_STORE_LIMIT) break;
+        if (seen.has(posting.sourceId)) continue;
+        seen.add(posting.sourceId);
+        try {
+          const identified: StoredJob = { ...posting.job, sourceRecord: { id: posting.sourceId, board: posting.board, detailsCheckedAt: new Date().toISOString() } };
+          const outcome = await storeJob(ownerId, identified, posting.sourceId, knownRows);
+          retained++; stored++;
+          if (outcome.added) child.added++;
+          if (outcome.changed && posting.job.status !== 'expired') {
+            try { await queueStoredJobEvaluation(ownerId, outcome.id, contentHash(posting.job)); queued++; }
+            catch { queueFailures++; }
+          } else if (posting.job.status !== 'expired' && !knownRows.find(row => row.id === outcome.id)?.data.evaluation) {
+            unscoredUnchangedIds.push(outcome.id);
+          }
+        } catch (error) { errors.push(error instanceof ApiError ? error.message : 'A listing could not be stored.'); }
+      }
+      if (unscoredUnchangedIds.length) {
+        // Recover a previously failed enqueue on a later search without resetting
+        // an existing task's blocked state, retry backoff, or active worker lease.
+        const { data: recovered, error: recoveryError } = await db.from('pending_evaluations').upsert(
+          [...new Set(unscoredUnchangedIds)].map(jobId => ({ owner_id: ownerId, job_id: jobId })),
+          { onConflict: 'owner_id,job_id', ignoreDuplicates: true },
+        ).select('job_id');
+        if (recoveryError) errors.push('Could not recover missing evaluation tasks; existing tasks were preserved.');
+        else queued += recovered?.length ?? 0;
+      }
+      let noLongerReturned = 0;
+      try { noLongerReturned = await refreshPublishedPresence(ownerId, knownRows, result); }
+      catch (error) { errors.push(error instanceof ApiError ? error.message : 'Presence checks could not be recorded.'); }
+      const capped = result.postings.length > retained;
+      const successfulReads = result.boards.some(board => board.complete) || result.fetched > 0;
+      child.status = !successfulReads ? 'failed' : errors.length || !result.complete || capped || queueFailures ? 'partial' : 'completed';
+      child.completedAt = new Date().toISOString();
+      const boardSummary = result.boards.map(board => `${board.board}: ${board.fetched}${board.complete ? '' : ' (partial)'}`).join('; ');
+      child.message = `${result.fetched} public records read; ${child.found} location/role matches; ${retained} retained; ${child.added} new; ${queued} evaluations queued${queueFailures ? `, ${queueFailures} enqueue failures` : ''}. ${capped ? `Safety cap: ${PER_SOURCE_STORE_LIMIT}/source and ${RUN_STORE_LIMIT}/run; unseen jobs take priority on later runs. ` : ''}${noLongerReturned ? `${noLongerReturned} prior listings are no longer returned; closure remains unconfirmed. ` : ''}${context.includeParisMetro ? 'Paris coverage includes nearby suburbs with their actual city shown. ' : 'Paris suburbs are excluded. '}${boardSummary ? `Boards: ${boardSummary}. ` : ''}${errors.length ? `Issues: ${errors.join(' ').slice(0, 1000)}` : ''}`;
+      const { error } = await db.from('search_runs').update({ status: child.status, found: child.found, added: child.added, message: child.message, completed_at: child.completedAt }).eq('id', child.id).eq('owner_id', ownerId);
+      if (error) throw new ApiError(500, 'A source finished but its history could not be saved.');
+    }
+    run.found = children.reduce((sum, child) => sum + child.found, 0);
+    run.added = children.reduce((sum, child) => sum + child.added, 0);
+    run.status = children.every(child => child.status === 'failed') ? 'failed' : children.every(child => child.status === 'completed') ? 'completed' : 'partial';
+    run.message = `${children.filter(child => child.status !== 'failed').length}/${children.length} sources returned public data. ${run.found} location/role matches; ${stored} retained; ${run.added} new jobs. See per-source history for HTTP failures, board scope, caps, evaluation queues, and bounded publication-presence checks (up to50 prior records/source). No private candidate data or protected pages were accessed.`;
   } catch (error) {
-    run.status = "failed";
-    run.message =
-      error instanceof ApiError
-        ? error.message
-        : "Collection failed. Existing listings were preserved.";
+    run.status = 'failed';
+    run.message = error instanceof ApiError ? error.message : 'Collection could not finish. Existing jobs and completed source records were preserved.';
+    // Do not leave child rows running after a failed coordinator.
+    for (const child of children.filter(child => child.status === 'running')) {
+      child.status = 'failed'; child.completedAt = new Date().toISOString(); child.message = 'Collection coordinator stopped before this source could be recorded.';
+      await db.from('search_runs').update({ status: child.status, completed_at: child.completedAt, message: child.message }).eq('id', child.id).eq('owner_id', ownerId);
+    }
   }
   run.completedAt = new Date().toISOString();
-  const { error: finishError } = await db
-    .from("search_runs")
-    .update({
-      status: run.status,
-      found: run.found,
-      added: run.added,
-      message: run.message,
-      completed_at: run.completedAt,
-    })
-    .eq("id", run.id)
-    .eq("owner_id", ownerId);
-  if (finishError)
-    throw new ApiError(
-      500,
-      "Collection finished but its status could not be saved. Check search history before retrying.",
-    );
-  return run;
+  const { error } = await db.from('search_runs').update({ status: run.status, found: run.found, added: run.added, message: run.message, completed_at: run.completedAt }).eq('id', run.id).eq('owner_id', ownerId);
+  if (error) throw new ApiError(500, 'Collection finished but its summary could not be saved. Check history before retrying.');
+  return { ...run, sources: children };
 }
 
 export function fromRunRow(row: Record<string, unknown>): SearchRun {

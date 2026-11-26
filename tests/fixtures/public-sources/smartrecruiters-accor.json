@@ -1,0 +1,46 @@
+{
+  "id": "744000160889779",
+  "name": "Internship - CONSUMER & MARKET INSIGHTS ACCOR PM&E (F/M/X)",
+  "location": {
+    "city": "Issy-les-Moulineaux",
+    "region": "IDF",
+    "country": "fr",
+    "postalCode": "92130",
+    "remote": false,
+    "hybrid": false,
+    "latitude": "48.8226174",
+    "longitude": "2.2680243",
+    "fullLocation": "Issy-les-Moulineaux, IDF, France"
+  },
+  "releasedDate": "2026-11-10T14:25:31.628Z",
+  "applyUrl": "https://jobs.smartrecruiters.com/AccorCorpo/744000160889779-internship-consumer-market-insights-accor-pm-e-f-m-x-?oga=true",
+  "jobAd": {
+    "sections": {
+      "companyDescription": {
+        "title": "Description de l'entreprise",
+        "text": "<p><em>Stage de 6 mois à pourvoir en janvier ou février 2027</em></p><p>Au sein du département Brand Strategy du groupe Accor PM&amp;E (Premium, Midscale &amp; Economy), vous rejoindrez l’équipe Consumer &amp; Market Insights (CMI). Vous travaillerez en collaboration avec les managers sur des études consommateurs qui permettront d’orienter la stratégie du groupe (scope&#xa0;: toutes marques, tous pays, tous départements).</p>"
+      },
+      "jobDescription": {
+        "title": "Description du poste",
+        "text": "<p><strong>Conduite d’études quantitatives</strong>&#xa0;(analyses statistiques, segmentation…) et<strong>&#xa0;qualitatives</strong>&#xa0;en réponse à des problématiques business variées (nouveaux services/produits, business développement, innovation…)</p><ul><li><strong>Gestion de projets d’études</strong>&#xa0;(élaboration du brief, mise en place de l’approche pour chaque projet, suivi du projet, analyse des résultats et recommandations)</li><li><strong>Planning stratégique</strong>&#xa0;(recherche de tendances, market sizing, benchmarking, recommandations)</li><li>Vous serez en charge aux côtés des managers d’un&#xa0;<strong>portefeuille de projets</strong>&#xa0;comme :<ul><li><strong>Travail sur les marques hôtelières</strong>&#xa0;du groupe Accor (réflexion et recherche autour du Brand Equity, de l’architecture et du positionnement des marques, par exemple ibis, Novotel, Mercure, Pullman)</li><li>Des projets d’études pour améliorer&#xa0;<strong>l’expérience client</strong></li><li>Animation et gestion des projets de la&#xa0;<strong>communauté clients</strong>&#xa0;avec un prestataire externe</li><li>Identification des nouveaux&#xa0;<strong>trends et concurrents</strong>&#xa0;dans différents domaines (ex : wellness, co-working, conciergerie, etc.)</li></ul></li></ul>"
+      },
+      "qualifications": {
+        "title": "Qualifications",
+        "text": "<ul><li>Capacités analytiques et grande rigueur</li><li>Autonomie</li><li>Adaptabilité et réactivité</li><li>Créativité</li><li>Aisance relationnelle (vous serez amené(e) à travailler en équipe, mais aussi pour des clients internes et externes et pour des membres du management du groupe)</li></ul>"
+      },
+      "additionalInformation": {
+        "title": "Informations supplémentaires",
+        "text": "<ul><li>Formation bac +4/5 type Ecole de Commerce</li><li>Premier stage obligatoire&#xa0;</li><li>Expérience en gestion de projet fortement appréciée</li><li>Connaissance et/ou intérêt pour l’hôtellerie et ses consommateurs</li><li>Bonne maîtrise de l’anglais</li><li>Maîtrise du pack Office et notamment création de présentations PowerPoint et analyses sur Excel (TCD)</li><li>L’utilisation de logiciels statistiques serait un plus</li></ul>"
+      }
+    }
+  },
+  "typeOfEmployment": {
+    "id": "intern",
+    "label": "Intern"
+  },
+  "_snapshot": {
+    "kind": "Real public API field projection; no applicant or CV data",
+    "url": "https://api.smartrecruiters.com/v1/companies/AccorCorpo/postings/744000160889779",
+    "retrievedAt": "2026-11-23T13:01:18.789609+00:00"
+  }
+}

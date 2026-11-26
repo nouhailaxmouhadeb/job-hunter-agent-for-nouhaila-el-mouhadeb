@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { CVProfile } from "@/lib/types";
 import { adminDb } from "@/lib/server/db";
 import { requireOwner } from "@/lib/server/auth";
+import { queueAllOwnerJobs } from "@/lib/server/evaluation-queue";
 import { factsSupportedByText, MAX_CV_BYTES, parseCV } from "@/lib/server/cv";
 import {
   ApiError,
@@ -97,9 +98,17 @@ export async function POST(request: Request) {
       await db.storage.from("cv-documents").remove([path]);
       throw new ApiError(502, "The extracted CV could not be saved.");
     }
+    let queuedEvaluations = 0;
+    let evaluationWarning: string | undefined;
+    try { queuedEvaluations = await queueAllOwnerJobs(owner.id); }
+    catch (error) {
+      evaluationWarning = error instanceof ApiError ? error.message : "Your CV was stored, but previous evaluations could not be reset. They remain hidden until the current CV is verified and reevaluated.";
+    }
     return NextResponse.json(
       {
         cv: profile(data),
+        queuedEvaluations,
+        ...(evaluationWarning ? { warning: evaluationWarning } : {}),
         message:
           "Review the extracted text and facts before approving this CV for Gemini.",
       },
@@ -157,7 +166,13 @@ export async function PUT(request: Request) {
       .single();
     if (error)
       throw new ApiError(502, "The reviewed CV version could not be saved.");
-    return NextResponse.json({ cv: profile(data) });
+    let queuedEvaluations = 0;
+    let evaluationWarning: string | undefined;
+    try { queuedEvaluations = await queueAllOwnerJobs(owner.id); }
+    catch (error) {
+      evaluationWarning = error instanceof ApiError ? error.message : "The reviewed CV was saved, but reevaluation could not be queued. Check evaluation worker setup.";
+    }
+    return NextResponse.json({ cv: profile(data), queuedEvaluations, ...(evaluationWarning ? { warning: evaluationWarning } : {}) });
   } catch (error) {
     return jsonError(error);
   }
@@ -220,6 +235,11 @@ export async function DELETE(request: Request) {
         502,
         "The original file was removed, but CV metadata cleanup failed. Retry this deletion to finish cleanup.",
       );
+    let evaluationWarning: string | undefined;
+    try { await queueAllOwnerJobs(owner.id); }
+    catch (error) {
+      evaluationWarning = error instanceof ApiError ? error.message : "The CV was deleted, but reevaluation could not be queued. Previous evaluations remain hidden.";
+    }
     const { data: remaining, error: remainingError } = await db
       .from("cvs")
       .select("id,file_name,text,facts,verified,created_at")
@@ -237,6 +257,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({
       deleted: true,
       cv: remaining ? profile(remaining) : null,
+      ...(evaluationWarning ? { warning: evaluationWarning } : {}),
     });
   } catch (error) {
     return jsonError(error);
