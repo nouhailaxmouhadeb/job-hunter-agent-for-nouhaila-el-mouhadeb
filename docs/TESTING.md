@@ -19,9 +19,9 @@ Unit tests use `node --import tsx --test --test-isolation=none tests/*.test.ts`.
 - **85 unit tests, TypeScript, and the optimized production build passed** after the five-source/native-queue/AI-provider review.
 - Tests cover real synthetic PDF/DOCX extraction, unsupported fact rejection, qualified skills, dates/durations, deduplication, scoring, current-version visibility, public-data projection, bounded source transport, queue leases/retries/blocked states, HMAC replay protection, Paris DST, and exact application approvals.
 - New browser tests use synthetic public/owner API responses to check that signed-out visitors do not request private APIs, cannot open CV/saved/application data, and never receive fictional fallback jobs after a live feed error. They also cover visible blocked-queue states and persistence errors.
-- The current browser review passed **21 cases**, with one intentional duplicated viewport skip. It includes public/owner synthetic API states and existing demo regressions; it does not prove connected Supabase, Gemini, Gmail, or cron operation.
+- The current browser review passed **25 cases**, with one intentional duplicated viewport skip. It includes public/owner synthetic API states and existing demo regressions; it does not prove connected Supabase, Gemini, Gmail, or cron operation.
 
-GitHub Actions run [45888044748](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/45888044748) succeeded for source commit `6d26fa2`: TypeScript, all 85 unit tests, optimized build, and the full browser suite. It verifies the source implementation; it does not activate the hosted backend.
+GitHub Actions run [45888044748](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/45888044748) succeeded for source commit `6d26fa2`: TypeScript, all 85 unit tests, optimized build, and the full browser suite (**25 passed, 1 intentional duplicate skip**, 56.2s). It verifies the source implementation; it does not activate the hosted backend.
 
 ## Live public-source validation
 

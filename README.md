@@ -90,7 +90,7 @@ npm run build
 npm run test:e2e
 ```
 
-The latest source review passed **85 unit tests**, TypeScript, production build, and **21 browser cases** (plus one intentional duplicate skip). These source checks do not establish live backend activation; see [testing](docs/TESTING.md). Synthetic tests never represent real opportunities or send application emails.
+The latest source review passed **85 unit tests**, TypeScript, production build, and **25 browser cases** (plus one intentional duplicate skip). These source checks do not establish live backend activation; see [testing](docs/TESTING.md). Synthetic tests never represent real opportunities or send application emails.
 
 ```sh
 gh auth login

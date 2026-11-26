@@ -20,11 +20,11 @@ Student: **Nouhaila El Mouhadeb**
 | CV | Supplied privately; no real CV content committed or included in public discovery; owner review required before Gemini |
 | Gmail | OAuth/send approval workflow implemented; owner Google OAuth client/consent still required; no real application sent |
 | Native schedule | Supabase Cron/Vault/HMAC/nonce and durable queue code implemented; installed jobs and actual HTTP/history evidence must be recorded after activation |
-| Source checks | 85 unit tests, TypeScript, optimized production build, and 21 browser cases passed; one intentional duplicate skip. These are source checks, not live provider/backend acceptance |
+| Source checks | 85 unit tests, TypeScript, optimized production build, and 25 browser cases passed; one intentional duplicate skip. These are source checks, not live provider/backend acceptance |
 
 The public production URL still serves the earlier labeled demonstration; the new backend has not been released. No row above equates a configuration value, request ID, or passing offline test with a completed live workflow. The owner must resolve the initial search-date/CV availability discrepancy.
 
-Source commit `6d26fa2` was pushed to GitHub. Actions run [45888044748](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/45888044748) passed TypeScript, 85 unit tests, the production build, and the full browser suite. A private source-preview build does not promote that commit to the public production alias.
+Source commit `6d26fa2` was pushed to GitHub. Actions run [45888044748](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/45888044748) passed TypeScript, 85 unit tests, the production build, and the full browser suite (**25 passed, 1 intentional duplicate skip**, 56.2s). A private source-preview build does not promote that commit to the public production alias.
 
 ## Last previously verified production deployment
 
