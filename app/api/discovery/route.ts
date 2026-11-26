@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { publicPosting, publicSearchRun } from "@/lib/public-discovery";
+import { isPublicAutomatedPosting, publicPosting, publicSearchRun } from "@/lib/public-discovery";
 import { getSourceDefinitions } from "@/lib/sources";
 import { databaseConfigured, adminDb } from "@/lib/server/db";
 import { ApiError, jsonError } from "@/lib/server/http";
@@ -21,7 +21,7 @@ export async function GET() {
     ]);
     if (postings.error || history.error) throw new ApiError(502, "The live job feed could not be loaded. Please try again.");
     const jobs = (postings.data ?? [])
-      .filter((row) => row.data?.demo === false)
+      .filter((row) => row.data && isPublicAutomatedPosting(row.data as Job))
       .map((row) => publicPosting(row.id, row.data as Job));
     const runs = (history.data ?? []).map(publicSearchRun).filter((run) => run !== null);
     return NextResponse.json({

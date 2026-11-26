@@ -1,6 +1,10 @@
 import type { Job, SearchRun } from "./types";
 import { DEFAULT_AUTOMATED_SOURCES } from "./sources";
 
+export function isPublicAutomatedPosting(job: Job): boolean {
+  return job.demo === false && DEFAULT_AUTOMATED_SOURCES.includes(job.source);
+}
+
 /** Only original posting fields may enter the anonymous preview. Never spread a stored row. */
 export function publicPosting(id: string, job: Job): Job {
   return {

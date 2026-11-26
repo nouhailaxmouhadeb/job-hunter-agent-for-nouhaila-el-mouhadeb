@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { publicPosting, publicSearchRun } from "../lib/public-discovery";
+import { isPublicAutomatedPosting, publicPosting, publicSearchRun } from "../lib/public-discovery";
 import { DEMO_JOBS } from "../lib/demo";
 
 test("public discovery explicitly strips CV evaluations and unexpected private row fields", () => {
@@ -17,4 +17,11 @@ test("public history never forwards operator error messages or unknown sources",
   const row = { id: "run", source: "Lever", status: "failed" as const, found: 0, added: 0, started_at: new Date().toISOString(), completed_at: null, message: "private operator diagnostic" };
   assert.equal(publicSearchRun(row)?.message.includes("private operator diagnostic"), false);
   assert.equal(publicSearchRun({ ...row, source: "private internal source" }), null);
+});
+
+test("owner-supplied imports and demo fixtures never enter the public discovery feed", () => {
+  const job = { ...DEMO_JOBS[0], demo: false };
+  assert.equal(isPublicAutomatedPosting(job), false);
+  assert.equal(isPublicAutomatedPosting({ ...job, source: "Lever" }), true);
+  assert.equal(isPublicAutomatedPosting({ ...job, source: "Lever", demo: true }), false);
 });
