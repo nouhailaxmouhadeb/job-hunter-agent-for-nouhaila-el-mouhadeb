@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import type { ApplicationDraft, Job, Language } from "@/lib/types";
+import { buildGmailComposeLink } from "@/lib/gmail-compose";
 import s from "./panels.module.css";
 
 type Props = {
@@ -46,13 +47,23 @@ function safeUrl(value: string | null | undefined) {
   }
 }
 
+function reviewSnapshot(draft: ApplicationDraft) {
+  return JSON.stringify({
+    id: draft.id, jobId: draft.jobId, language: draft.language,
+    recipient: draft.recipient, recipientSource: draft.recipientSource,
+    subject: draft.subject, body: draft.body, coverLetter: draft.coverLetter,
+    attachmentPaths: draft.attachmentPaths,
+  });
+}
+
 export default function ApplicationComposer({
   job,
-  demo,
+  demo: workspaceDemo,
   onClose,
   onNotice,
   initialDraft,
 }: Props) {
+  const demo = workspaceDemo || job.demo;
   const titleId = useId();
   const modal = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
@@ -70,10 +81,23 @@ export default function ApplicationComposer({
   const [dirty, setDirty] = useState(false);
   const [reviewed, setReviewed] = useState(false);
   const [approvalToken, setApprovalToken] = useState<string | null>(null);
+  const [gmailConnection, setGmailConnection] = useState<"checking" | "connected" | "unavailable">("checking");
+  const [gmailWebApproval, setGmailWebApproval] = useState<{ snapshot: string; url: string } | null>(null);
+  const [gmailWebOpened, setGmailWebOpened] = useState(false);
   const applicationUrl = safeUrl(job.applicationUrl || job.sourceUrl);
 
   onCloseRef.current = onClose;
   busyRef.current = !!busy;
+
+  useEffect(() => {
+    if (demo) { setGmailConnection("unavailable"); return; }
+    let active = true;
+    fetch("/api/gmail/status", { cache: "no-store" })
+      .then(async response => response.ok ? response.json() : null)
+      .then(result => { if (active) setGmailConnection(result?.connected && result?.configured ? "connected" : "unavailable"); })
+      .catch(() => { if (active) setGmailConnection("unavailable"); });
+    return () => { active = false; };
+  }, [demo]);
 
   useEffect(() => {
     const oldOverflow = document.body.style.overflow;
@@ -121,6 +145,8 @@ export default function ApplicationComposer({
     setDirty(true);
     setReviewed(false);
     setApprovalToken(null);
+    setGmailWebApproval(null);
+    setGmailWebOpened(false);
   }
 
   async function generate() {
@@ -129,6 +155,8 @@ export default function ApplicationComposer({
     setBusy("generate");
     setApprovalToken(null);
     setReviewed(false);
+    setGmailWebApproval(null);
+    setGmailWebOpened(false);
     try {
       const data = await getJson(
         await fetch("/api/applications/prepare", {
@@ -157,6 +185,8 @@ export default function ApplicationComposer({
     setBusy("save");
     setApprovalToken(null);
     setReviewed(false);
+    setGmailWebApproval(null);
+    setGmailWebOpened(false);
     try {
       const data = await getJson(
         await fetch(`/api/applications/${draft.id}`, {
@@ -185,9 +215,10 @@ export default function ApplicationComposer({
   }
 
   async function approve() {
-    if (!draft || dirty || !reviewed || busy || demo) return;
+    if (!draft || dirty || !reviewed || busy || demo || gmailConnection !== "connected") return;
     setError("");
     setBusy("approve");
+    setGmailWebApproval(null);
     try {
       const data = await getJson(
         await fetch(`/api/applications/${draft.id}/approve`, {
@@ -211,7 +242,7 @@ export default function ApplicationComposer({
   }
 
   async function send() {
-    if (!draft || !approvalToken || dirty || !reviewed || busy || demo) return;
+    if (!draft || !approvalToken || dirty || !reviewed || busy || demo || gmailConnection !== "connected") return;
     setError("");
     setBusy("send");
     try {
@@ -259,6 +290,20 @@ export default function ApplicationComposer({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function approveGmailWeb() {
+    if (!draft || demo || dirty || !reviewed || locked) return;
+    setError("");
+    try {
+      const url = buildGmailComposeLink(draft);
+      setApprovalToken(null);
+      setGmailWebApproval({ snapshot: reviewSnapshot(draft), url });
+      setGmailWebOpened(false);
+      onNotice("Reviewed email ready for Gmail. Download and manually attach your CV and letter before sending there.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Review the saved application before opening Gmail.");
+    }
+  }
+
   const locked =
     !!busy ||
     (!!draft && ["sending", "sent", "uncertain"].includes(draft.status));
@@ -269,6 +314,7 @@ export default function ApplicationComposer({
     !!draft.subject.trim() &&
     !!draft.body.trim() &&
     !!draft.attachmentPaths.length;
+  const gmailWebReady = !!draft && !demo && !locked && !dirty && reviewed && gmailWebApproval?.snapshot === reviewSnapshot(draft);
 
   return (
     <div
@@ -308,12 +354,12 @@ export default function ApplicationComposer({
           </span>
           <ArrowRight size={12} />
           <span
-            className={`${s.step} ${draft && !approvalToken && draft.status !== "sent" ? s.stepActive : ""}`}
+            className={`${s.step} ${draft && !approvalToken && !gmailWebReady && draft.status !== "sent" ? s.stepActive : ""}`}
           >
             <strong>2</strong>Review exact contents
           </span>
           <ArrowRight size={12} />
-          <span className={`${s.step} ${approvalToken ? s.stepActive : ""}`}>
+          <span className={`${s.step} ${approvalToken || gmailWebReady ? s.stepActive : ""}`}>
             <strong>3</strong>Approve
           </span>
           <ArrowRight size={12} />
@@ -545,13 +591,13 @@ export default function ApplicationComposer({
                 disabled={locked}
               />
               <span className={s.helper}>
-                When present, this letter is attached as a text document. You
-                can download it for an external portal.
+                Download this letter for Gmail web compose or an external portal.
+                Direct Gmail API sending attaches it as a text document.
               </span>
             </div>
             <div className={s.field}>
               <span className={s.label}>
-                Attachments included in this application
+                Reviewed documents for this application
               </span>
               <div className={s.row}>
                 {draft.attachmentPaths.map((path) => (
@@ -561,18 +607,20 @@ export default function ApplicationComposer({
                     href={`/api/cv/download?path=${encodeURIComponent(path)}`}
                     target="_blank"
                     rel="noopener noreferrer"
+                    referrerPolicy="no-referrer"
                     style={{ textDecoration: "none" }}
                   >
                     <Paperclip size={13} />
                     {path.split("/").pop() || "Verified CV"}
-                    <ArrowUpRight size={11} />
+                    <Download size={11} />
                   </a>
                 ))}
                 {draft.coverLetter.trim() && (
-                  <span className={s.attachment}>
+                  <button type="button" className={s.attachment} onClick={downloadLetter} aria-label="Download reviewed cover letter">
                     <FileText size={13} />
                     Nouhaila_El_Mouhadeb_Cover_Letter.txt
-                  </span>
+                    <Download size={11} />
+                  </button>
                 )}
               </div>
               {!draft.attachmentPaths.length && (
@@ -618,15 +666,38 @@ export default function ApplicationComposer({
                   disabled={locked || dirty}
                   onChange={(e) => {
                     setReviewed(e.target.checked);
-                    if (!e.target.checked) setApprovalToken(null);
+                    if (!e.target.checked) { setApprovalToken(null); setGmailWebApproval(null); setGmailWebOpened(false); }
                   }}
                 />
                 <span>
                   I have reviewed the recipient and its source, subject, email
                   body, cover letter and every attachment. I approve this exact
-                  application for sending.
+                  application. I will check the sending account and attachments before the final Send.
                 </span>
               </label>
+            )}
+            {draft.status !== "sent" && (
+              <div className={s.card} style={{ marginTop: 22 }}>
+                <div className={s.row}><Mail size={18} /><h3 style={{ marginBottom: 0 }}>Continue in your Gmail account</h3></div>
+                <p>Open the reviewed recipient, subject and body in Gmail, then perform the final review and Send there.</p>
+                <div className={`${s.note} ${s.warning}`} style={{ marginTop: 16 }}>
+                  <Paperclip size={16} />
+                  <span><strong>Manually attach your downloaded CV and cover letter in Gmail.</strong> Compose links cannot add files. Check your Gmail sending account before Send.</span>
+                </div>
+                <div className={s.row} style={{ marginTop: 18 }}>
+                  {!gmailWebReady ? (
+                    <button type="button" className={`${s.button} ${s.secondary}`} disabled={demo || locked || dirty || !reviewed || !canApprove} onClick={approveGmailWeb}>
+                      <Check size={14} />Approve for Gmail draft
+                    </button>
+                  ) : (
+                    <a className={s.button} href={gmailWebApproval!.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" onClick={() => setGmailWebOpened(true)}>
+                      <Mail size={14} />Open reviewed draft in Gmail<ArrowUpRight size={13} />
+                    </a>
+                  )}
+                </div>
+                {!draft.recipient && <span className={s.helper}>No verified recruiter address? Use the original application portal below. Email addresses are never invented.</span>}
+                {gmailWebOpened && <div className={s.note} role="status" style={{ marginTop: 16 }}><ShieldCheck size={16} /><span>Finish the final review and Send in Gmail. Opening a draft leaves application tracking unchanged; update its status yourself after submission.</span></div>}
+              </div>
             )}
             <div className={s.footer}>
               <div className={s.small}>
@@ -650,7 +721,7 @@ export default function ApplicationComposer({
                   )}
                   Save draft
                 </button>
-                {!approvalToken ? (
+                {gmailConnection === "connected" && (!approvalToken ? (
                   <button
                     type="button"
                     className={`${s.button} ${s.secondary}`}
@@ -680,9 +751,11 @@ export default function ApplicationComposer({
                     )}
                     Send approved application
                   </button>
-                )}
+                ))}
               </div>
             </div>
+            {gmailConnection === "checking" && <span className={s.helper}>Checking whether direct Gmail API sending is connected…</span>}
+            {gmailConnection === "connected" && <span className={s.helper}>Direct Gmail API sending is also connected. Its approval button grants a separate, short-lived permission for the exact saved contents.</span>}
           </>
         )}
         {applicationUrl && (

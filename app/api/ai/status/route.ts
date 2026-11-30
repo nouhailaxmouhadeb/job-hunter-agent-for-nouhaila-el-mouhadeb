@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireOwner } from "@/lib/server/auth";
 import { assertSameOrigin, jsonError } from "@/lib/server/http";
-import { geminiConfiguration } from "@/lib/server/ai-config";
+import { resolvedGeminiConfiguration } from "@/lib/server/ai-config";
 import { generateJSON } from "@/lib/server/gemini";
 import { z } from "zod";
 
@@ -12,7 +12,7 @@ export async function GET() {
   try {
     await requireOwner();
     return NextResponse.json({
-      ...geminiConfiguration(),
+      ...await resolvedGeminiConfiguration(),
       liveChecked: false,
       notice: "Configuration only. This endpoint does not send CV data or confirm available credits/model access.",
     }, { headers: { "Cache-Control": "private, no-store" } });
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       { maxOutputTokens: 128 },
     );
     return NextResponse.json({
-      ...geminiConfiguration(),
+      ...await resolvedGeminiConfiguration(),
       liveChecked: true,
       checkedAt: new Date().toISOString(),
       notice: "A synthetic request succeeded. No CV or job content was sent. Available credits may change after this check.",

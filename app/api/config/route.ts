@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
 import { databaseConfigured } from "@/lib/server/db";
-import { geminiConfiguration } from "@/lib/server/ai-config";
+import { resolvedGeminiConfiguration } from "@/lib/server/ai-config";
 
 export async function GET() {
   const database = databaseConfigured();
+  let gemini = false;
+  try { gemini = (await resolvedGeminiConfiguration()).configured; }
+  catch { /* Private credential availability is exposed only as a boolean. */ }
   return NextResponse.json({
     demo: !database,
     services: {
       database,
-      gemini: geminiConfiguration().configured,
+      gemini,
       gmail: Boolean(
         process.env.GOOGLE_OAUTH_CLIENT_ID &&
           process.env.GOOGLE_OAUTH_CLIENT_SECRET &&

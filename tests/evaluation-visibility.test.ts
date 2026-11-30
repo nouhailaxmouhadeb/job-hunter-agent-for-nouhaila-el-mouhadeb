@@ -40,3 +40,21 @@ test("A failed queue reset cannot expose a previous preference set's cached scor
   assert.equal(result.sourceUrl, job.sourceUrl);
   assert.equal(current.evaluation?.score, 7, "masking does not mutate the stored source record");
 });
+
+test("changing credentials or transport preserves an assessment by the same underlying Gemini model", () => {
+  const before = { model: process.env.GEMINI_MODEL, provider: process.env.GEMINI_PROVIDER };
+  try {
+    process.env.GEMINI_MODEL = "gemini-3.1-flash-lite";
+    process.env.GEMINI_PROVIDER = "vercel";
+    const gatewayKey = evaluationCacheKey(job, cv, DEFAULT_PREFERENCES);
+    process.env.GEMINI_PROVIDER = "google";
+    assert.equal(evaluationCacheKey(job, cv, DEFAULT_PREFERENCES), gatewayKey);
+    process.env.GEMINI_MODEL = "google/gemini-3.1-flash-lite";
+    assert.equal(evaluationCacheKey(job, cv, DEFAULT_PREFERENCES), gatewayKey);
+    process.env.GEMINI_MODEL = "gemini-3.1-flash";
+    assert.notEqual(evaluationCacheKey(job, cv, DEFAULT_PREFERENCES), gatewayKey);
+  } finally {
+    if (before.model === undefined) delete process.env.GEMINI_MODEL; else process.env.GEMINI_MODEL = before.model;
+    if (before.provider === undefined) delete process.env.GEMINI_PROVIDER; else process.env.GEMINI_PROVIDER = before.provider;
+  }
+});

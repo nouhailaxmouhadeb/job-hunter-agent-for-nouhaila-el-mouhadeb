@@ -5,7 +5,7 @@ export interface GeminiConfiguration {
   provider: GeminiProvider;
   model: string;
   configured: boolean;
-  authentication: "google-api-key" | "gateway-api-key" | "vercel-oidc";
+  authentication: "google-api-key" | "owner-google-api-key" | "gateway-api-key" | "vercel-oidc";
 }
 
 // Both identifiers were checked against the official Google model docs and the
@@ -17,12 +17,15 @@ export const AI_REQUEST_TIMEOUT_MS = 90_000;
 
 export function geminiConfiguration(
   environment: Partial<NodeJS.ProcessEnv> = process.env,
+  hasOwnerKey = false,
 ): GeminiConfiguration {
   const requested = environment.GEMINI_PROVIDER?.trim();
   if (requested && requested !== "google" && requested !== "vercel") {
     throw new ApiError(503, "GEMINI_PROVIDER must be google or vercel.");
   }
-  const provider: GeminiProvider = requested === "google" || requested === "vercel" ? requested :
+  // Saving a private Google key explicitly selects direct Google requests. A
+  // failed direct request never silently falls back to billed Gateway usage.
+  const provider: GeminiProvider = hasOwnerKey ? "google" : requested === "google" || requested === "vercel" ? requested :
     (environment.GEMINI_API_KEY?.trim()
       ? "google"
       : environment.VERCEL === "1" || environment.AI_GATEWAY_API_KEY?.trim() || environment.VERCEL_OIDC_TOKEN?.trim()
@@ -39,8 +42,8 @@ export function geminiConfiguration(
     return {
       provider,
       model: baseModel,
-      configured: Boolean(environment.GEMINI_API_KEY?.trim()),
-      authentication: "google-api-key",
+      configured: hasOwnerKey || Boolean(environment.GEMINI_API_KEY?.trim()),
+      authentication: hasOwnerKey ? "owner-google-api-key" : "google-api-key",
     };
   }
   return {
@@ -49,6 +52,18 @@ export function geminiConfiguration(
     configured: Boolean(environment.AI_GATEWAY_API_KEY?.trim() || environment.VERCEL === "1" || environment.VERCEL_OIDC_TOKEN?.trim()),
     authentication: environment.AI_GATEWAY_API_KEY?.trim() ? "gateway-api-key" : "vercel-oidc",
   };
+}
+
+export async function resolvedGeminiConfiguration(
+  environment: Partial<NodeJS.ProcessEnv> = process.env,
+  lookupOwnerKey: (ownerId: string) => Promise<boolean> = async ownerId => {
+    const { hasSavedGeminiKey } = await import("./ai-credentials");
+    return hasSavedGeminiKey(ownerId);
+  },
+): Promise<GeminiConfiguration & { hasOwnerKey: boolean }> {
+  const ownerId = environment.OWNER_USER_ID?.trim();
+  const hasOwnerKey = ownerId ? await lookupOwnerKey(ownerId) : false;
+  return { ...geminiConfiguration(environment, hasOwnerKey), hasOwnerKey };
 }
 
 export async function gatewayBearerToken(

@@ -15,6 +15,7 @@ import {
   AI_REQUEST_TIMEOUT_MS,
   gatewayBearerToken,
   geminiConfiguration,
+  resolvedGeminiConfiguration,
   type GeminiConfiguration,
 } from "./ai-config";
 
@@ -43,8 +44,10 @@ export function evaluationCacheKey(
         cv: { id: cv.id, facts: cv.facts, text: cv.text },
         preferences,
         rubric: RUBRIC_VERSION,
-        model: geminiConfiguration().model,
-        provider: geminiConfiguration().provider,
+        // Gateway and direct credentials use the same Google model. Cache
+        // identity follows model/profile evidence, independent of transport.
+        model: geminiConfiguration().model.replace(/^google\//, ""),
+        provider: "google",
       }),
     )
     .digest("hex");
@@ -121,15 +124,15 @@ function providerFailure(status: number, body: unknown, provider: GeminiConfigur
     : undefined;
   const code = typeof error?.type === "string" ? error.type : error?.code;
   if (provider === "vercel" && status === 402) {
-    return new ApiError(402, "Vercel AI Gateway has no usable credits or its budget is exhausted. Check the project's credit eligibility and budget in Vercel. No credits were purchased and no automatic top-up was attempted.");
+    return new ApiError(402, "Vercel AI Gateway has no usable credits or its budget is exhausted. Add your private Google AI Studio key in Settings to select direct Gemini, or check the project's credit eligibility and budget in Vercel. No credits were purchased and no automatic top-up was attempted.");
   }
   if (provider === "vercel" && status === 403 && code === "customer_verification_required") {
-    return new ApiError(503, "Vercel requires account/payment verification before AI Gateway credits can be used. Complete verification in Vercel. No payment or automatic top-up was attempted.");
+    return new ApiError(503, "Vercel requires account/payment verification before AI Gateway credits can be used. Add your private Google AI Studio key in Settings to select direct Gemini, or complete verification in Vercel. No payment or automatic top-up was attempted.");
   }
   if (status === 401 || status === 403) {
     return new ApiError(503, provider === "vercel"
       ? "Vercel AI Gateway authorization failed. Check this project's runtime identity and Gateway access."
-      : "Google Gemini authorization failed. Check the server's Gemini key and permitted project access.");
+      : "Google Gemini authorization failed. Check the selected Google key and its project permissions.");
   }
   if (status === 404) return new ApiError(503, "The configured Gemini model is unavailable. Select a currently supported Gemini model in the server settings.");
   if (status === 429) return new ApiError(429, "Gemini usage or rate limit reached. Try later; no evaluation was fabricated.");
@@ -170,11 +173,11 @@ export async function generateJSON<T>(
   if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > AI_MAX_OUTPUT_TOKENS) {
     throw new ApiError(400, "The AI output limit must be a positive integer within the configured maximum.");
   }
-  const configuration = geminiConfiguration();
+  const configuration = await resolvedGeminiConfiguration();
   if (!configuration.configured) {
     throw new ApiError(503, configuration.provider === "vercel"
       ? "Vercel AI Gateway is not configured for this runtime. Link a Vercel project or configure its server-side Gateway credentials."
-      : "Google Gemini is not configured. Configure the server key securely, or select Vercel AI Gateway on a linked Vercel deployment.");
+      : "Google Gemini is not configured. Add your private Google AI Studio key in Settings, configure the server key securely, or select Vercel AI Gateway on a linked Vercel deployment.");
   }
   const system = `${SYSTEM_INSTRUCTIONS} ${instruction}`;
   let content: string;
@@ -201,13 +204,16 @@ export async function generateJSON<T>(
         }), signal, cache: "no-store",
       });
     } else {
+      const apiKey = configuration.authentication === "owner-google-api-key"
+        ? await (await import("./ai-credentials")).savedGeminiKey()
+        : process.env.GEMINI_API_KEY!.trim();
       const thinkingConfig = /^gemini-2\.5-/.test(configuration.model)
         ? { thinkingBudget: 0 }
         : /^gemini-[3-9]/.test(configuration.model)
           ? { thinkingLevel: "minimal" }
           : undefined;
       response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${configuration.model}:generateContent`, {
-        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY!.trim() },
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: "user", parts: [{ text: content }] }],
@@ -347,7 +353,7 @@ export async function evaluateJob(
       unknowns,
       conflicts: [],
       breakdown,
-      model: `${geminiConfiguration().provider}:${geminiConfiguration().model}`,
+      model: `google/${geminiConfiguration().model.replace(/^google\//, "")}`,
       cvVersion: cv.id,
     },
     job,

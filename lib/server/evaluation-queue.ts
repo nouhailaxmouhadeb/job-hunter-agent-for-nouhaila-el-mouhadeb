@@ -1,6 +1,6 @@
 import type { Evaluation } from "../types";
 import { ApiError } from "./http";
-import { geminiConfiguration } from "./ai-config";
+import { resolvedGeminiConfiguration } from "./ai-config";
 
 export type EvaluationQueueStatus = "pending" | "running" | "blocked" | "completed" | "failed";
 export interface PendingEvaluation {
@@ -65,7 +65,7 @@ async function defaultDependencies(): Promise<EvaluationWorkerDependencies> {
   return {
     now: () => new Date(),
     preflight: async ownerId => {
-      const config = geminiConfiguration();
+      const config = await resolvedGeminiConfiguration();
       if (!config.configured) throw new ApiError(503, "Configure Gemini securely before resuming evaluations. No AI request was made.");
       await latestVerifiedCV(ownerId);
     },
@@ -199,7 +199,7 @@ export async function queueAllOwnerJobs(ownerId: string): Promise<number> {
 
 export async function resumeBlockedEvaluations(ownerId: string): Promise<number> {
   const { adminDb } = await import("./db");
-  if (!geminiConfiguration().configured) throw new ApiError(503, "Configure the Gemini provider before resuming blocked evaluations.");
+  if (!(await resolvedGeminiConfiguration()).configured) throw new ApiError(503, "Configure the Gemini provider before resuming blocked evaluations.");
   const { latestVerifiedCV } = await import("./application-data");
   await latestVerifiedCV(ownerId);
   const { data, error } = await adminDb().from("pending_evaluations").update({ status: "pending", attempts: 0, next_attempt_at: new Date().toISOString(), lease_expires_at: null, last_error: null, updated_at: new Date().toISOString() }).eq("owner_id", ownerId).eq("status", "blocked").select("id");

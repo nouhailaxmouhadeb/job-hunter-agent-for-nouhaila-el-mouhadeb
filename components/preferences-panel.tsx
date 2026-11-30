@@ -19,6 +19,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { Preferences } from "@/lib/types";
+import AIConnectionPanel from "./ai-connection-panel";
+import OwnerSignIn from "./owner-sign-in";
 import s from "./panels.module.css";
 
 type Props = {
@@ -57,16 +59,12 @@ export default function PreferencesPanel({
 }: Props) {
   const [draft, setDraft] = useState(preferences);
   const [config, setConfig] = useState<Config | null>(null);
-  const [email, setEmail] = useState("");
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
   const [gmailConnected, setGmailConnected] = useState<boolean | null>(null);
   const [gmailBusy, setGmailBusy] = useState(false);
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiStatus, setAiStatus] = useState<{ ok: boolean; message: string } | null>(null);
-  const [busy, setBusy] = useState<"save" | "login" | "logout" | null>(null);
+  const [busy, setBusy] = useState<"save" | "logout" | null>(null);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
-  const [loginMessage, setLoginMessage] = useState("");
   useEffect(() => setDraft(preferences), [preferences]);
   useEffect(() => {
     let mounted = true;
@@ -101,20 +99,6 @@ export default function PreferencesPanel({
       mounted = false;
     };
   }, [sessionEmail]);
-
-  async function testAI() {
-    if (demo || !sessionEmail || aiBusy) return;
-    setAiBusy(true);
-    setAiStatus(null);
-    try {
-      const response = await fetch("/api/ai/status", { method: "POST" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Model access could not be confirmed.");
-      setAiStatus({ ok: result.liveChecked === true, message: result.notice || "A synthetic model request succeeded. No CV content was sent." });
-    } catch (cause) {
-      setAiStatus({ ok: false, message: cause instanceof Error ? cause.message : "Model access could not be confirmed." });
-    } finally { setAiBusy(false); }
-  }
 
   async function disconnectGmail() {
     setGmailBusy(true);
@@ -183,30 +167,6 @@ export default function PreferencesPanel({
       setError(
         e instanceof Error ? e.message : "Your preferences could not be saved.",
       );
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function login(event: React.FormEvent) {
-    event.preventDefault();
-    setError("");
-    setLoginMessage("");
-    setBusy("login");
-    try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.error || "The sign-in link could not be sent.");
-      setLoginMessage(
-        result.message || "Check your inbox for your private sign-in link.",
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Sign-in is unavailable.");
     } finally {
       setBusy(null);
     }
@@ -499,51 +459,7 @@ export default function PreferencesPanel({
               </button>
             </>
           ) : (
-            <form onSubmit={login}>
-              <label className={s.label} htmlFor="owner-email">
-                Your email address
-              </label>
-              <input
-                id="owner-email"
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={s.input}
-                placeholder="you@example.com"
-                autoComplete="email"
-                disabled={!config?.services.database || !!busy}
-              />
-              <button
-                type="submit"
-                className={`${s.button} ${s.secondary}`}
-                style={{ marginTop: 14 }}
-                disabled={!config?.services.database || !!busy}
-              >
-                {busy === "login" ? (
-                  <Loader2 size={14} className={s.spin} />
-                ) : (
-                  <Mail size={14} />
-                )}
-                Email me a sign-in link
-              </button>
-              {!config?.services.database && (
-                <span className={s.helper}>
-                  Database setup is required before sign-in becomes available.
-                  See the deployment guide in the repository.
-                </span>
-              )}
-            </form>
-          )}
-          {loginMessage && (
-            <div
-              className={`${s.note} ${s.success}`}
-              style={{ marginTop: 15 }}
-              role="status"
-            >
-              <Check size={14} />
-              {loginMessage}
-            </div>
+            <OwnerSignIn enabled={Boolean(config?.services.database)} disabled={Boolean(busy)} />
           )}
         </div>
         <div className={s.card}>
@@ -594,14 +510,7 @@ export default function PreferencesPanel({
               </span>
             </div>
           ))}
-          <div className={s.row} style={{ marginTop: 20 }}>
-            <button type="button" className={`${s.button} ${s.secondary}`} disabled={demo || !sessionEmail || !config?.services.gemini || aiBusy} onClick={() => void testAI()}>
-              {aiBusy ? <Loader2 size={14} className={s.spin} /> : <Sparkles size={14} />}
-              {aiBusy ? "Checking AI access…" : "Test AI connection"}
-            </button>
-          </div>
-          <span className={s.helper}>Checks model access with a synthetic request. Your CV is not sent.</span>
-          {aiStatus && <div className={`${s.note} ${aiStatus.ok ? "" : s.error}`} role="status" style={{ marginTop: 14 }}><ShieldCheck size={16} /><span>{aiStatus.message}</span></div>}
+          <AIConnectionPanel enabled={!demo && Boolean(sessionEmail)} onConfiguredChange={configured => setConfig(current => current ? { ...current, services: { ...current.services, gemini: configured } } : current)} />
           <div className={s.row} style={{ marginTop: 20 }}>
             {gmailConnected ? (
               <>
