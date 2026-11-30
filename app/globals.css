@@ -585,6 +585,9 @@ textarea {
 .content-columns.wide {
   grid-template-columns: minmax(0, 1fr);
 }
+.job-section {
+  min-width: 0;
+}
 .section-title {
   display: flex;
   justify-content: space-between;
@@ -694,6 +697,7 @@ textarea {
 }
 .list-controls {
   display: flex;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -701,10 +705,16 @@ textarea {
 }
 .location-tabs {
   display: flex;
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
   gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: thin;
 }
 .location-tabs button {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 4px;
   padding: 5px 9px;
@@ -719,6 +729,7 @@ textarea {
 }
 .sort-control {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 5px;
   color: #6d8976;
