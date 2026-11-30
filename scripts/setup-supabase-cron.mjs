@@ -7,6 +7,7 @@
  * or inject the env directly. This script never reads/pulls remote credentials.
  */
 import postgres from 'postgres';
+import { readFileSync } from 'node:fs';
 
 const connectionString = process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL;
 const secret = process.env.SUPABASE_CRON_SECRET;
@@ -30,7 +31,12 @@ try {
   // Provider URLs often use sslmode=require, which encrypts traffic but does
   // not validate the server certificate in this driver. Keep both certificate
   // and hostname verification enabled for these operator credentials.
-  sql = postgres(connectionString, { max: 1, prepare: false, connect_timeout: 15, idle_timeout: 5, ssl: { rejectUnauthorized: true }, onnotice: () => {} });
+  // Supabase's shared pooler uses its published private CA. Trust only the
+  // bundled official CA (or an operator-supplied CA file); keep normal hostname
+  // verification and fail-closed certificate validation enabled.
+  const caFile = process.env.SUPABASE_DB_CA_FILE || new URL('../supabase/certs/prod-ca-2021.crt', import.meta.url);
+  const ca = readFileSync(caFile, 'utf8');
+  sql = postgres(connectionString, { max: 1, prepare: false, connect_timeout: 15, idle_timeout: 5, ssl: { rejectUnauthorized: true, ca }, onnotice: () => {} });
   const rows = await sql`select job_hunter_private.install_native_cron(${origin}, ${secret}) as result`;
   const installed = rows[0]?.result;
   if (!installed?.active) throw new Error('Installation was not confirmed');
