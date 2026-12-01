@@ -1,15 +1,10 @@
 # Nouhaila El Mouhadeb — Job Hunter Agent
 
-Section 4 of the professor's **Job Hunter AI Agent Challenge** requires the two links and the full student name on the **designated Trello card**:
+Under section 4 of the challenge, paste the full name and **both links in the comments of the designated Trello card**. Alternatively attach both links to the same card with labels containing the full name. Do not create a separate submission card.
 
-1. Paste the GitHub and Vercel URLs into that card's **comments**, together with **Nouhaila El Mouhadeb**.
-2. Or attach both links to the same card and label them `Nouhaila El Mouhadeb — GitHub` and `Nouhaila El Mouhadeb — Vercel`.
+## Comment to copy
 
-Do not create a separate submission card. The GitHub repository is private: arrange professor access separately. No collaborator invitation has been sent.
-
-## Comment template
-
-Retain the actual activation status; update it only after the relevant live checks are recorded in [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md).
+Keep the remaining setup statement until its real checks succeed:
 
 ```text
 Nouhaila El Mouhadeb — Job Hunter Agent
@@ -17,32 +12,26 @@ Nouhaila El Mouhadeb — Job Hunter Agent
 GitHub : https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb
 Vercel : https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
 
-Projet : assistant personnel de recherche de stage, avec tableau de bord,
-CV PDF/DOCX, cinq adaptateurs de flux publics, évaluations Gemini,
-préparation de candidatures et validation explicite avant envoi Gmail.
+Application publiée avec des annonces réelles issues de cinq sources,
+recherches serveur à 08h, 12h, 16h et 20h (Europe/Paris), CV privé,
+filtres, favoris, suivi et historique. Exécutions automatiques vérifiées.
 
-État : application publiée en démonstration ; nouveau code des intégrations
-réalisé sur GitHub et cinq sources publiques vérifiées séparément.
-Les réglages d'authentification, la validation du CV, l'accès réel à Gemini,
-le consentement Gmail et l'exécution planifiée doivent être vérifiés avant
-de déclarer le parcours entièrement actif. Les données de démonstration
-restent identifiées. Aucun envoi réel de candidature n'a été effectué.
+Les évaluations et lettres Gemini sont implémentées ; leur activation
+nécessite encore la clé IA privée et la validation du CV par la propriétaire.
+Le parcours Gmail ouvre un brouillon relu : pièces jointes et envoi final
+effectués manuellement dans Gmail. Aucun envoi réel n'a été simulé.
 
-Le dépôt GitHub est privé : accès du professeur à prévoir.
+Accès au code : vérifier que le dépôt GitHub est public ou accessible au professeur.
 ```
 
-## What the project does
+## Evidence
 
-It targets a six-month internship with Dubai preferred and Paris second, prioritizing CRM, lifecycle/email marketing, customer analytics, digital marketing, paid media, and UX. Priority sectors are luxury, hospitality, beauty, and premium retail. The availability discrepancy between the initial preference and supplied CV requires owner resolution; qualifications come only from reviewed source CV facts.
+- Personalized source, title/logo, responsive dark dashboard, setup documentation, `.env.example`, SQL migrations and descriptive commits.
+- Real provider collection and persisted search history; bounded coverage, unknown details and conflicts remain explicit.
+- Private original CV integrity, owner access, saved statuses and anonymous-access denial checked in production.
+- 104 unit tests, 31 browser passes plus one intentional skip, and four additional real production browser checks.
+- Native scheduling actually ran while the dashboard was closed. This is separate from pending model access and individual application approval.
 
-Five automatic providers use documented public employer feeds: Lever, Ashby, Greenhouse, SmartRecruiters, and Recruitee XML. Coverage is curated rather than exhaustive. The server schedule is 08:00, 12:00, 16:00, 20:00 Europe/Paris once installed and verified. Source links, last checks, unknown details, and confirmed conflicts are displayed separately. No recruiter email is invented, and external portals receive a link and prepared materials.
+See [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md) for precise evidence and [OWNER-SETUP.md](OWNER-SETUP.md) for the remaining owner actions. The repository remains private until its owner completes the approved visibility change or grants read access. The source ZIP can supplement submission but does not make the GitHub link accessible.
 
-## Evidence to retain
-
-- Source and setup documentation: professional README, `.env.example` without secrets, ordered SQL migrations, publishing/deployment commands, and descriptive Git history.
-- Five providers verified live on 26 November 2026; stored/scheduled search evidence is recorded separately.
-- 86 unit tests and TypeScript passed in the current source review; use the release record for production/build/browser results.
-- Supabase Free installed and a $1/month Gateway project budget configured; account/model credit availability and real completion require their own evidence. No credit purchase or auto top-up is implied.
-- Gmail OAuth/client consent and every actual application approval belong to the owner.
-
-Do not attach the CV, token material, recruiter contact data, private evaluations, or application drafts to a public Trello card. The teacher's two-link submission requirement is separate from the application's privacy controls.
+Keep CVs, keys, private scores, recipient details and application drafts out of a public Trello card.

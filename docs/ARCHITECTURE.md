@@ -31,7 +31,7 @@ flowchart LR
 - **Gemini:** evidence-based structured assessments and draft writing. The deterministic rubric computes scores; AI has no sending tool.
 - **Public preview:** accepts only real postings from the five automatic providers and explicitly projects their original job fields. Owner-supplied manual imports and demo rows remain outside this feed. It strips CV-derived evaluations, owner identity, notes, saved decisions, drafts, and attachment information. It does not fall back to fictional jobs after a configured backend error.
 
-Migrations `001_initial.sql` through `004_pending_evaluations.sql` are ordered and should be applied once with migration tracking. The first migration is intentionally not a blindly repeatable reset.
+Migrations `001_initial.sql` through `005_private_credentials.sql` are ordered and should be applied once with migration tracking. The first migration is intentionally not a blindly repeatable reset.
 
 | Entity | Purpose |
 | --- | --- |
@@ -43,6 +43,7 @@ Migrations `001_initial.sql` through `004_pending_evaluations.sql` are ordered a
 | `pending_evaluations` | Durable status, retry count, next attempt, lease and bounded error |
 | `applications` / `approvals` | Exact draft contents and one-use approval/send transitions |
 | `oauth_tokens` | AES-256-GCM encrypted Gmail refresh tokens |
+| `private_credentials` | Server-only owner Google key, authenticated encryption bound to owner/provider |
 | `scheduler_nonces` | Server-only replay receipts |
 | `job_hunter_private` / Vault | Operator-only schedule configuration and signing secret |
 
@@ -72,10 +73,12 @@ CV statements retain their actual level, including foundational knowledge, indep
 
 ## Application approval
 
+The reviewed web-compose path opens a saved exact draft in the owner's Gmail. Editing invalidates its local review snapshot. Documents must be downloaded and manually attached; final Send happens in Gmail. Opening the link never marks an application sent. The following atomic token flow applies to the optional direct API mode.
+
 The owner reviews the recipient and provenance, subject, body, cover letter, and attachments. Approval hashes those exact contents, expires quickly, and can be consumed once. Any edit invalidates it. The database claims the send atomically before Gmail is called. An interrupted or ambiguous provider response becomes uncertain and is not automatically resent.
 
 No recruiter address is inferred from a naming convention. External portals receive prepared materials and the original link; opening that link never marks submission completed.
 
 ## Limits and operations
 
-OCR and legacy DOC conversion are external steps. Public feed coverage is curated; source terms and availability can change. Gateway identity/configuration alone does not prove credits or usable model access. Gmail needs the owner's OAuth client and consent, and real applications need individual approval. Database and object backups are separate. Deployed behavior and live checks are recorded in [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md), not inferred from offline test results.
+OCR and legacy DOC conversion are external steps. Public feed coverage is curated; source terms and availability can change. Gateway identity/configuration alone does not prove credits or usable model access. Gmail web compose requires final manual attachments and Send; optional API delivery requires the owner's OAuth client and consent. Every real application needs individual approval. Database and object backups are separate. Deployed behavior and live checks are recorded in [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md), not inferred from offline test results.

@@ -1,8 +1,8 @@
 # Testing and acceptance evidence
 
-Offline tests verify implementation. Live provider requests, database persistence, scheduled executions, and approved Gmail sends are distinct checks. Synthetic CVs and demo fixtures are never presented as Nouhaila's qualifications or live jobs.
+Source tests, actual provider requests, production storage, scheduled execution and Gmail delivery are separate checks. Synthetic fixtures never become Nouhaila's qualifications or real job results.
 
-## Commands
+## Reproducible source checks
 
 ```sh
 npm ci
@@ -12,56 +12,47 @@ npm run build
 npm run test:e2e
 ```
 
-Unit tests use `node --import tsx --test --test-isolation=none tests/*.test.ts`. Browser tests need a Playwright-compatible Chromium installation. Local Linux may use `/usr/bin/chromium`; CI should install the configured browser. A remote execution environment may need its supplied HTTPS proxy and CA; keep certificate verification enabled.
+The 30 November release passed TypeScript, **104 unit tests**, optimized build and **31 browser cases**, with one intentionally duplicated viewport case skipped. GitHub Actions run [46444707973](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/46444707973) records the full release result. The subsequent PDF-runtime fix `c730808` also passed the full workflow in [46655904386](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/46655904386).
 
-## Source review — 26 November 2026
+Tests cover PDF/DOCX extraction with synthetic files, source-supported facts, qualified skills, dates/durations, deduplication, scoring, cache provenance, source transport bounds, queue retries/leases, Paris DST, signed nonces, private public-data projection, exact application approvals, email-token validation, credential encryption and Gmail-compose URL integrity. Owner/public browser mocks also check that secrets are cleared from forms and never appear in URLs.
 
-- **86 unit tests, TypeScript, and the optimized production build passed** after the five-source/native-queue/AI-provider review.
-- Tests cover real synthetic PDF/DOCX extraction, unsupported fact rejection, qualified skills, dates/durations, deduplication, scoring, current-version visibility, public-data projection, bounded source transport, queue leases/retries/blocked states, HMAC replay protection, Paris DST, and exact application approvals.
-- New browser tests use synthetic public/owner API responses to check that signed-out visitors do not request private APIs, cannot open CV/saved/application data, and never receive fictional fallback jobs after a live feed error. They also cover visible blocked-queue states and persistence errors.
-- The current browser review passed **25 cases**, with one intentional duplicated viewport skip. It includes public/owner synthetic API states and existing demo regressions; it does not prove connected Supabase, Gemini, Gmail, or cron operation.
+Browser tests require Chromium. Managed execution environments may need their inherited proxy and CA configuration; keep TLS verification enabled.
 
-GitHub Actions run [45888893443](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/45888893443) succeeded for source commit `0842185acf885c29f5cce64dc3809b1718a6c9d8`: TypeScript, all 86 unit tests, optimized build, and the full browser suite (**25 passed, 1 intentional duplicate skip**, 45.8s). It verifies the source implementation; it does not activate the hosted backend.
+## Actual production acceptance
 
-## Live public-source validation
+| Flow | Observed result |
+| --- | --- |
+| Public dashboard | Real automatic-provider jobs, original links and working filters; no fictional fallback, CV or evaluation data exposed |
+| Public browser | Four additional desktop/mobile cases passed against live data, with no private API requests, no JavaScript errors and no page-width overflow |
+| Authentication | Real Supabase email-token proof verified, followed by secure HttpOnly cookies and owner-only API access; delivery of login email was not tested |
+| Original CV | Private database/profile retrieval and authenticated download matched the supplied original bytes; anonymous private API requests returned 401 |
+| PDF/DOCX upload | Both real production POST requests returned HTTP 201; extraction matched local parsing and privately stored bytes matched synthetic fixtures. Temporary artifacts removed; original CV and prior queue/job metadata preserved |
+| Saved state | Real save, preparing-status update and removal succeeded; temporary tracking state was cleared |
+| Discovery | Parent/per-source histories and actual stored postings; subsequent capped runs retain unseen postings and preserve existing data |
+| Schedule | Both native jobs active, signed pg_net worker probe HTTP 200, and actual 16:00/20:00/08:00/12:00 Paris slots recorded across 30 Nov–1 Dec |
+| AI readiness | A real synthetic request reported that Gateway account/payment verification is required; no score or tailored letter was fabricated |
+| Gmail | Review/invalidation/manual-attachment workflow and URL handoff tested; no actual Google Send or API send performed |
 
-On 26 November 2026 at approximately 19:51 UTC, all configured boards completed without HTTP errors:
+See [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md) for deployment IDs, counts, timestamps and remaining owner setup. An API key's presence does not itself prove a successful model request. The latest owner CV remains unverified until reviewed in the application.
 
-| Source | Public records | Preliminary role/location matches |
-| --- | ---: | ---: |
-| Lever | 41 | 7 |
-| Ashby | 297 | 40 |
-| Greenhouse | 326 | 19 |
-| SmartRecruiters | 363 | 26 |
-| Recruitee XML | 52 | 10 |
+## Additional connected checks after owner setup
 
-Run the validator without a CV or database write:
+1. Save a private Google key or complete Gateway verification, then pass the synthetic AI test.
+2. Review exact CV excerpts and reconcile availability in preferences.
+3. Resume blocked work, observe real current-version Gemini scores, evidence and unknown/conflict distinctions.
+4. Prepare an English or French letter and inspect every assertion against the reviewed CV.
+5. For a known recipient, approve the exact saved draft and manually attach/downloaded documents in Gmail before the owner's final Send. For a portal, use the original application link.
+
+A live send requires separate approval of recipient, contents and attachments. Never send an application as an automated test. Opening Gmail or an external portal does not prove delivery/submission and must not set a fabricated sent status.
+
+## Independent public-source validator
 
 ```sh
 node --import tsx scripts/validate-sources.ts
 ```
 
-In a managed environment, use its inherited proxy/CA configuration (Node 24 may require `NODE_USE_ENV_PROXY=1`). A network-path failure is not itself a provider-permission conclusion. These feeds are curated employer boards and counts can change. Matches are not Gemini scores, stored jobs, or proven internship compatibility.
+This queries reviewed employer feeds without a CV or database mutation. Source coverage is curated rather than exhaustive. Counts change; preliminary role/location matches are not Gemini scores or proven internship eligibility. Retention and publication-presence checks are bounded, so partial coverage remains explicit.
 
-## Connected acceptance checklist
+## Artifacts
 
-| Flow | Required evidence |
-| --- | --- |
-| Public preview | Only real automatic-provider metadata, original links and source times; no manual imports, demo rows, CV/evaluation/owner/draft fields; configured errors remain errors |
-| Private API | Anonymous 401, wrong-owner 403, owner-only CV download and operations, private/no-store responses |
-| CV | Actual PDF/DOCX parsed faithfully, original stored privately, reviewed exact excerpts retained, failed parsing never fabricates facts |
-| Evaluation | Successful real Gemini call, evidence-supported score, qualified skill levels, unknowns separate from conflicts, current CV/preferences/model provenance |
-| Queue | Real pending work claimed and completed; credits/review failures visibly blocked; no endless retry or fabricated score |
-| Source persistence | Real parent/per-source histories, duplicate protection, failures preserve prior jobs, trustworthy expiry checks |
-| Schedule | Both installed cron jobs, authenticated HTTP completion and actual search history while dashboard closed; correct Paris slot |
-| Drafts | English/French materials use verified facts and omit disputed availability; original CV remains unchanged |
-| Gmail | Owner OAuth consent, encrypted refresh token, exact reviewed recipient/content/attachments and separately approved live test |
-| GitHub/Vercel | Actual repository/deployment URLs, reviewed source commit, successful production build, public alias and protected private data |
-
-Never send a real application as an automated test. A prepared draft, approval UI test, generated OAuth link, cron request ID, or configured API key does not prove a live send/execution succeeded. No live application email has been sent by this implementation session.
-
-## Historical published demonstration
-
-The 21 November 2026 production demo passed 19 desktop/mobile browser cases with one intentional duplicated viewport skip. The earlier local suite contained 39 unit tests; screenshots under `docs/screenshots/` show fictional demo data. These historical checks remain useful but do not describe the current backend's activation. The earlier dependency audit reported zero known production vulnerabilities at that time; it is a point-in-time result, not a permanent guarantee.
-
-The protected preview for commit `0842185` reached Vercel READY on 26 November 2026. That confirms build/hosting, not database, model, scheduler, or Gmail execution. It was not promoted to the public production alias. See [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md) for the current deployment and connected-service evidence.
+`docs/screenshots/release-public-*.png` shows the actual public release. Older `dashboard-*` screenshots contain clearly labeled fictional data from the earlier demonstration. Private CVs, provider keys, session cookies, signed file URLs and application contents do not belong in committed traces, screenshots, logs or Trello attachments.
