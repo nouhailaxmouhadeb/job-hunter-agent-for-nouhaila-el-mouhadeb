@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Job, SourceName } from "@/lib/types";
 import { isAllowedSourceUrl } from "@/lib/sources";
 import { extractPostingDetails } from "@/lib/posting-details";
-import { requireOwner } from "@/lib/server/auth";
+import { requirePrimaryOwner } from "@/lib/server/auth";
 import {
   normalizedImportedUrl,
   sanitizeImportedText,
@@ -40,7 +40,7 @@ const schema = z.object({
 export async function POST(request: Request) {
   try {
     assertSameOrigin(request);
-    const owner = await requireOwner();
+    const owner = await requirePrimaryOwner();
     const parsed = schema.safeParse(await readJson(request, 40_000));
     if (!parsed.success)
       throw new ApiError(

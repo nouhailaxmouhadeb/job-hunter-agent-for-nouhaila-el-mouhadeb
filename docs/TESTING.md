@@ -18,7 +18,22 @@ Tests cover PDF/DOCX extraction with synthetic files, source-supported facts, qu
 
 Browser tests require Chromium. Managed execution environments may need their inherited proxy and CA configuration; keep TLS verification enabled.
 
-## Actual production acceptance
+## Guest workspace acceptance
+
+The guest workflow adds a separate isolation boundary. The owner/public results below are a dated baseline, not evidence that guest deployment has passed. Record the guest deployment and live receipts separately after these checks:
+
+1. Start two independent browser contexts, create guest A and B, and confirm distinct Supabase sessions with no synthetic internal email displayed.
+2. Upload distinct synthetic PDF/DOCX files, review supported excerpts, and confirm each context sees only its own CV, preferences and status. Recheck that the owner’s original CV bytes and metadata remain unchanged.
+3. Confirm both guests receive the same original public posting URLs with different private job IDs. No owner evaluation, manual import, saved state, application draft or private field may be copied.
+4. Exercise cross-user IDs on CV download/review, saved jobs, evaluation and application routes. Each unauthorized access must fail before provider calls or private data retrieval. Test direct Supabase RLS and private storage access as well as HTTP routes.
+5. Confirm missing guest AI keys produce an explicit setup state. Guest requests must never select server Google keys, owner encrypted keys, Gateway OIDC or owner credits. Test key isolation and removal without exposing key material or making a billed request.
+6. Confirm all direct Gmail OAuth/approval/send routes reject guests while reviewed web compose uses only the guest’s own saved draft. No email is sent as a test.
+7. Verify atomic signup limits, upload/version limits under concurrency, expired-session denial, fair bounded evaluation claims and the active-account capacity cap. A guest refresh must synchronize the catalogue without fetching all providers again.
+8. Delete the two synthetic guest workspaces and verify removal of only their private objects and rows. Guest B and the owner must remain intact when A is deleted; scheduled expiry cleanup must never select the owner.
+
+Use synthetic documents and fake application contents for these checks. Do not commit provider keys, session cookies, private CV extracts, storage paths or raw API responses. A passing UI mock does not prove live database isolation.
+
+## Actual production acceptance — owner/public baseline
 
 | Flow | Observed result |
 | --- | --- |

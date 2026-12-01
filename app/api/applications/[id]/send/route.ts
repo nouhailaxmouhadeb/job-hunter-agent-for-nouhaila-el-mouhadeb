@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireOwner } from "@/lib/server/auth";
+import { requirePrimaryOwner } from "@/lib/server/auth";
 import { adminDb } from "@/lib/server/db";
 import {
   ApiError,
@@ -19,7 +19,7 @@ export async function POST(
 ) {
   try {
     assertSameOrigin(request);
-    const owner = await requireOwner(),
+    const owner = await requirePrimaryOwner(),
       { id } = await context.params;
     const parsed = z
       .object({ approvalToken: z.string().min(32).max(100) })

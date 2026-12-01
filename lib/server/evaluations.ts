@@ -23,7 +23,7 @@ export async function evaluateStoredJob(
     | (Evaluation & { cacheKey?: string })
     | undefined;
   if (existing?.cacheKey === cacheKey) return existing;
-  const result = await evaluateJob(job, cv, preferences);
+  const result = await evaluateJob(job, cv, preferences, ownerId);
   // A new upload or preferences edit can happen while the model is working.
   // Never publish the older profile's score as if it used the current facts.
   const [currentCV, currentPreferences] = await Promise.all([

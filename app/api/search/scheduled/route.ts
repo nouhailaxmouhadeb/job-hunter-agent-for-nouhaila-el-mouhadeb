@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { verifyServiceIdentity } from "@/lib/server/task-queue";
 import { adminDb } from "@/lib/server/db";
 import { collectJobs } from "@/lib/server/collector";
+import { syncActiveGuestCatalogues } from "@/lib/server/shared-catalogue";
+import { assertActiveWorkspace, purgeExpiredGuestWorkspaces } from "@/lib/server/workspaces";
 import { scheduledSlot } from "@/lib/schedule";
 import { ApiError, jsonError } from "@/lib/server/http";
 import { NATIVE_CRON_HEADERS, verifyNativeCronRequest } from "@/lib/server/scheduler-auth";
@@ -34,28 +36,18 @@ export async function POST(request: Request) {
       if (error?.code === '23505') return NextResponse.json({ skipped: true, message: 'This signed scheduler request was already received.' });
       if (error) throw new ApiError(503, 'The scheduler receipt could not be stored.');
     }
-    const expectedEmail = process.env.OWNER_EMAIL?.trim().toLowerCase();
-    let ownerId: string | undefined;
-    for (let page = 1; page <= 10 && !ownerId; page++) {
-      const { data, error } = await db.auth.admin.listUsers({
-        page,
-        perPage: 100,
-      });
-      if (error)
-        throw new ApiError(500, "Could not resolve the workspace owner.");
-      ownerId = data.users.find(
-        (user) => user.email?.toLowerCase() === expectedEmail,
-      )?.id;
-      if (data.users.length < 100) break;
-    }
-    if (!ownerId)
-      throw new ApiError(
-        409,
-        "The workspace owner must sign in once before scheduled collection.",
-      );
+    const ownerId = process.env.OWNER_USER_ID?.trim();
+    if (!ownerId) throw new ApiError(503, "The primary workspace must be configured before scheduled collection.");
+    const owner = await assertActiveWorkspace(ownerId);
+    if (owner.kind !== "owner") throw new ApiError(503, "The source collection target must be the primary owner.");
     const run = await collectJobs(ownerId, slot);
+    let shared: { synchronised: number; failed: number } | { warning: string };
+    try { shared = await syncActiveGuestCatalogues(slot); }
+    catch { shared = { warning: "Source collection was recorded. Visitor synchronisation will retry on the next search." }; }
+    // Cleanup is bounded and cannot turn a completed provider run into a replay.
+    try { await purgeExpiredGuestWorkspaces(3); } catch { /* Retry cleanup at the next scheduled slot. */ }
     // Provider failures are recorded; do not replay a claimed slot and duplicate work.
-    return NextResponse.json({ run });
+    return NextResponse.json({ run, shared });
   } catch (error) {
     return jsonError(error);
   }

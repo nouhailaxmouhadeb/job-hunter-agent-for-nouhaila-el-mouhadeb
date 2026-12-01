@@ -16,14 +16,16 @@ const initialDraft: ApplicationDraft = {
   coverLetter: "A separate synthetic cover letter for testing only.", attachmentPaths: ["synthetic-owner/synthetic-cv/source.pdf"],
 };
 
-async function ownerWorkspace(page: Page, demoPosting = false) {
+async function ownerWorkspace(page: Page, demoPosting = false, guest = false) {
   let draft = structuredClone(initialDraft);
   const sendingRequests: string[] = [];
   const savingRequests: string[] = [];
+  const gmailRequests: string[] = [];
   await page.route("**/api/**", async route => {
     const path = new URL(route.request().url()).pathname;
+    if (path.startsWith("/api/gmail/")) gmailRequests.push(path);
     const payload: Record<string, unknown> = {
-      "/api/session": { configured: true, user: { id: "synthetic-owner", email: "owner@example.test" } },
+      "/api/session": { configured: true, user: { id: guest ? "synthetic-guest" : "synthetic-owner", email: guest ? null : "owner@example.test", kind: guest ? "guest" : "owner" } },
       "/api/config": { demo: false, services: { database: true, gemini: true, gmail: false, collector: true } },
       "/api/jobs": { jobs: [{ ...job, demo: demoPosting }] },
       "/api/saved": { saved: { [job.id]: "preparing" } },
@@ -32,7 +34,7 @@ async function ownerWorkspace(page: Page, demoPosting = false) {
       "/api/search/history": { runs: [] },
       "/api/search/sources": { sources: getSourceDefinitions(), schedule: { configured: false } },
       "/api/evaluate/pending": { items: [], counts: {}, boundedTo: 500 },
-      "/api/gmail/status": { connected: false, configured: false },
+      "/api/gmail/status": { connected: guest, configured: guest },
     };
     if (path === "/api/applications") return route.fulfill({ json: { drafts: [draft] } });
     if (/\/api\/applications\/[^/]+\/(?:approve|send)$/.test(path)) {
@@ -51,7 +53,7 @@ async function ownerWorkspace(page: Page, demoPosting = false) {
   if (await menu.isVisible()) await menu.click();
   await page.locator(".sidebar").getByRole("button", { name: /^Applications/ }).click();
   await page.getByRole("button", { name: "Resume draft", exact: true }).click();
-  return { sendingRequests, savingRequests, currentDraft: () => draft };
+  return { sendingRequests, savingRequests, gmailRequests, currentDraft: () => draft };
 }
 
 test("Gmail web compose needs an exact saved review and never sends or marks an application sent", async ({ page, context }) => {
@@ -108,4 +110,19 @@ test("a demonstration posting cannot expose Gmail approval even in a configured 
   await expect(composer.getByRole("button", { name: "Approve for Gmail draft", exact: true })).toHaveCount(0);
   await expect(composer.getByRole("link", { name: "Open reviewed draft in Gmail", exact: true })).toHaveCount(0);
   expect(state.sendingRequests).toEqual([]);
+});
+
+
+test("guest application drafts use reviewed Gmail web compose without consulting owner Gmail", async ({ page }) => {
+  const state = await ownerWorkspace(page, false, true);
+  const composer = page.getByRole("dialog", { name: "Prepare your application" });
+  await expect(composer.getByRole("button", { name: "Send approved application", exact: true })).toHaveCount(0);
+  await expect(composer.getByRole("button", { name: "Approve contents", exact: true })).toHaveCount(0);
+  await expect(composer).not.toContainText("Nouhaila_El_Mouhadeb_Cover_Letter");
+  await composer.getByRole("checkbox", { name: /I have reviewed the recipient/ }).check();
+  await composer.getByRole("button", { name: "Approve for Gmail draft", exact: true }).click();
+  await expect(composer.getByRole("link", { name: "Open reviewed draft in Gmail", exact: true })).toHaveAttribute("href", /^https:\/\/mail.google.com\//);
+  expect(state.gmailRequests).toEqual([]);
+  expect(state.sendingRequests).toEqual([]);
+  expect(state.currentDraft().status).toBe("draft");
 });

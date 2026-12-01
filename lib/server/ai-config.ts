@@ -8,6 +8,14 @@ export interface GeminiConfiguration {
   authentication: "google-api-key" | "owner-google-api-key" | "gateway-api-key" | "vercel-oidc";
 }
 
+export interface WorkspaceGeminiConfiguration extends GeminiConfiguration {
+  /** Presence only. No credential value is returned to the browser. */
+  hasWorkspaceKey: boolean;
+  /** Backwards-compatible UI alias; always refers to this workspace's key. */
+  hasOwnerKey: boolean;
+  credentialScope: "primary-owner" | "private-workspace";
+}
+
 // Both identifiers were checked against the official Google model docs and the
 // live Vercel model catalogue. Changing transport never changes the AI provider.
 export const DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite";
@@ -55,15 +63,34 @@ export function geminiConfiguration(
 }
 
 export async function resolvedGeminiConfiguration(
+  workspaceId: string,
   environment: Partial<NodeJS.ProcessEnv> = process.env,
-  lookupOwnerKey: (ownerId: string) => Promise<boolean> = async ownerId => {
+  lookupWorkspaceKey: (workspaceId: string) => Promise<boolean> = async workspaceId => {
     const { hasSavedGeminiKey } = await import("./ai-credentials");
-    return hasSavedGeminiKey(ownerId);
+    return hasSavedGeminiKey(workspaceId);
   },
-): Promise<GeminiConfiguration & { hasOwnerKey: boolean }> {
-  const ownerId = environment.OWNER_USER_ID?.trim();
-  const hasOwnerKey = ownerId ? await lookupOwnerKey(ownerId) : false;
-  return { ...geminiConfiguration(environment, hasOwnerKey), hasOwnerKey };
+): Promise<WorkspaceGeminiConfiguration> {
+  // Never infer a credential owner from server settings or an absent cookie.
+  // Callers supply the authenticated/worker-validated workspace explicitly.
+  if (!isWorkspaceId(workspaceId)) throw new ApiError(403, "An active private workspace is required for AI requests.");
+  const primaryOwner = workspaceId === environment.OWNER_USER_ID?.trim();
+  const hasWorkspaceKey = await lookupWorkspaceKey(workspaceId);
+  // Guests may share a model choice, never the application's Google key,
+  // Gateway credits, OIDC identity, or explicitly selected root transport.
+  const allowedEnvironment = primaryOwner ? environment : {
+    GEMINI_PROVIDER: "google",
+    GEMINI_MODEL: environment.GEMINI_MODEL,
+  };
+  return {
+    ...geminiConfiguration(allowedEnvironment, hasWorkspaceKey),
+    hasWorkspaceKey,
+    hasOwnerKey: hasWorkspaceKey,
+    credentialScope: primaryOwner ? "primary-owner" : "private-workspace",
+  };
+}
+
+export function isWorkspaceId(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
 export async function gatewayBearerToken(

@@ -25,6 +25,8 @@ import s from "./panels.module.css";
 type Props = {
   cv: CVProfile | null;
   demo: boolean;
+  guest?: boolean;
+  onConfigureAI?: () => void;
   onChange: (cv: CVProfile | null) => void;
   onNotice: (message: string) => void;
 };
@@ -36,6 +38,7 @@ type Suggestion = {
   evidence: string;
   approved?: boolean;
 };
+type OriginalCV = { id: string; fileName: string; uploadedAt: string };
 const fields = [
   {
     key: "education",
@@ -72,7 +75,7 @@ async function getJson(response: Response) {
   return result;
 }
 
-export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
+export default function ProfilePanel({ cv, demo, guest = false, onConfigureAI, onChange, onNotice }: Props) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<
@@ -89,6 +92,18 @@ export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
     languages: [],
   });
   const [suggestions, setSuggestions] = useState<Suggestion[] | null>(null);
+  const [originals, setOriginals] = useState<OriginalCV[]>([]);
+  const [originalsError, setOriginalsError] = useState("");
+  useEffect(() => {
+    if (!guest || demo) return;
+    let active = true;
+    fetch("/api/cv", { cache: "no-store" }).then(getJson).then(result => {
+      if (active) { setOriginals(result.originals || []); setOriginalsError(""); }
+    }).catch(() => {
+      if (active) setOriginalsError("Your stored original files could not be listed. Reopen this profile to retry.");
+    });
+    return () => { active = false; };
+  }, [guest, demo, cv?.id]);
   useEffect(() => {
     setFacts(
       cv?.facts || { education: [], experience: [], skills: [], languages: [] },
@@ -168,10 +183,10 @@ export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
     }
   }
 
-  async function deleteCV() {
-    if (!cv || busy || demo) return;
+  async function deleteCV(original: Pick<OriginalCV, "id" | "fileName"> | null = cv) {
+    if (!original || busy || demo) return;
     const confirmed = window.confirm(
-      `Permanently delete "${cv.fileName}" and all of its extracted and verified versions? The original file will be removed from your private workspace. Files referenced by an application cannot be deleted. This action cannot be undone.`,
+      `Permanently delete "${original.fileName}" and all of its extracted and verified versions? The original file will be removed from your private workspace. Files referenced by an application cannot be deleted. This action cannot be undone.`,
     );
     if (!confirmed) return;
     setError("");
@@ -182,9 +197,10 @@ export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
         await fetch("/api/cv", {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: cv.id, confirmation: "DELETE" }),
+          body: JSON.stringify({ id: original.id, confirmation: "DELETE" }),
         }),
       );
+      setOriginals(current => current.filter(item => item.id !== original.id));
       onChange(result.cv ?? null);
       onNotice("CV original and all of its profile versions were deleted.");
     } catch (e) {
@@ -269,7 +285,7 @@ export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = "Nouhaila_El_Mouhadeb_Approved_Wording_Proposals.txt";
+    link.download = "Approved_CV_Wording_Proposals.txt";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     onNotice(
@@ -307,6 +323,12 @@ export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
           </div>
         </div>
       )}
+      {guest && <div className={s.note}>
+        <ShieldCheck size={17} />
+        <div><strong>Your CV stays in your own workspace.</strong><br />Upload, review and approve the extracted facts, then add your own Gemini key in Settings for personal evaluations. The same shared job catalogue is available to every visitor.
+          {onConfigureAI && <button type="button" className={`${s.button} ${s.ghost}`} style={{ marginTop: 10 }} onClick={onConfigureAI}>Set up my Gemini key <ArrowUpRight size={13} /></button>}
+        </div>
+      </div>}
       <div className={s.grid}>
         <div className={s.card}>
           <div
@@ -364,7 +386,19 @@ export default function ProfilePanel({ cv, demo, onChange, onNotice }: Props) {
             Uploading creates a separate version. Your original document is
             never overwritten. Scans need readable text; convert legacy .doc
             files to DOCX.
+            {guest && " Guest spaces can keep up to 2 original CV files. Delete an unused CV before uploading another; files attached to an application are protected."}
           </p>
+          {guest && originals.length > 0 && <div style={{ borderTop: "1px solid #304537", paddingTop: 16, marginTop: 18 }}>
+            <h4 style={{ fontSize: 13, margin: "0 0 12px" }}>Your stored originals · {originals.length}/2</h4>
+            <p className={s.small}>Remove an unused original here to free an upload slot. All reviewed versions of that file are removed together.</p>
+            {originals.map(original => <div key={original.id} style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10, padding: "12px 0" }}>
+              <FileText size={17} />
+              <div style={{ flex: "1 1 150px", minWidth: 0 }}><strong className={s.fileName}>{original.fileName}</strong><span className={s.helper}>{new Date(original.uploadedAt).toLocaleDateString("en-GB")}</span></div>
+              <a className={`${s.button} ${s.ghost}`} href={`/api/cv/download?id=${encodeURIComponent(original.id)}`} target="_blank" rel="noopener noreferrer" aria-label={`Review original ${original.fileName}`}><Download size={13} /></a>
+              <button type="button" className={`${s.button} ${s.danger}`} disabled={!!busy} onClick={() => void deleteCV(original)} aria-label={`Delete original ${original.fileName}`}><Trash2 size={13} />Delete</button>
+            </div>)}
+          </div>}
+          {guest && originalsError && <p className={s.small} role="status">{originalsError}</p>}
           {busy === "upload" && (
             <div
               className={s.progress}

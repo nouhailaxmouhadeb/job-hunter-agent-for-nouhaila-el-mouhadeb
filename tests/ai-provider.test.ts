@@ -8,16 +8,17 @@ import {
   gatewayBearerToken,
   geminiConfiguration,
 } from "../lib/server/ai-config";
-import { generateJSON } from "../lib/server/gemini";
+import { generateJSON as scopedGenerateJSON } from "../lib/server/gemini";
+import { syntheticGeminiDependencies, SYNTHETIC_GUEST_ID, SYNTHETIC_OWNER_ID } from "./helpers/gemini";
 
+let syntheticEnvironment: Partial<NodeJS.ProcessEnv> = {};
 function withEnvironment(values: Record<string, string | undefined>) {
-  const previous = Object.fromEntries(Object.keys(values).map(key => [key, process.env[key]]));
-  for (const [key, value] of Object.entries(values)) {
-    if (value === undefined) delete process.env[key]; else process.env[key] = value;
-  }
-  return () => { for (const [key, value] of Object.entries(previous)) {
-    if (value === undefined) delete process.env[key]; else process.env[key] = value;
-  } };
+  const previous = syntheticEnvironment;
+  syntheticEnvironment = { OWNER_USER_ID: SYNTHETIC_OWNER_ID, ...values };
+  return () => { syntheticEnvironment = previous; };
+}
+function generateJSON<T>(instruction: string, data: unknown, schema: z.ZodType<T>, options: { maxOutputTokens?: number } = {}) {
+  return scopedGenerateJSON(instruction, data, schema, { ...options, credentialWorkspaceId: SYNTHETIC_OWNER_ID }, syntheticGeminiDependencies(syntheticEnvironment));
 }
 const fakeEnvironment = { GEMINI_PROVIDER: "vercel", GEMINI_MODEL: DEFAULT_GEMINI_MODEL, AI_GATEWAY_API_KEY: "test-gateway-key-never-sent", GEMINI_API_KEY: undefined };
 
@@ -130,4 +131,46 @@ test("Google direct backend retains provider authentication and uses the stable 
   };
   try { assert.deepEqual(await generateJSON("Return JSON", {}, z.object({ ok: z.boolean() })), { ok: true }); }
   finally { globalThis.fetch = fetchBefore; restore(); }
+});
+
+test("guest without its own key never invokes owner key, Gateway, OIDC, or a provider request", async () => {
+  const fetchBefore = globalThis.fetch;
+  const environment = { OWNER_USER_ID: SYNTHETIC_OWNER_ID, GEMINI_PROVIDER: "vercel", VERCEL: "1", GEMINI_API_KEY: "synthetic-root-key", AI_GATEWAY_API_KEY: "synthetic-root-gateway", VERCEL_OIDC_TOKEN: "synthetic-root-oidc" };
+  const dependencies = syntheticGeminiDependencies(environment, new Map([[SYNTHETIC_OWNER_ID, "synthetic-owner-saved-key"]]));
+  let requests = 0, privateReads = 0, gatewayReads = 0, environmentReads = 0;
+  dependencies.privateKey = async () => { privateReads++; throw new Error("No credential should be read"); };
+  dependencies.gatewayToken = async () => { gatewayReads++; throw new Error("Guest must not use root Gateway"); };
+  dependencies.environmentKey = () => { environmentReads++; return environment.GEMINI_API_KEY; };
+  globalThis.fetch = async () => { requests++; throw new Error("No provider call permitted"); };
+  try {
+    await assert.rejects(() => scopedGenerateJSON("Return JSON", {}, z.object({}), { credentialWorkspaceId: SYNTHETIC_GUEST_ID }, dependencies), /Add your own Google AI Studio key/);
+    assert.deepEqual([requests, privateReads, gatewayReads, environmentReads], [0, 0, 0, 0]);
+  } finally { globalThis.fetch = fetchBefore; }
+});
+
+test("guest uses only its own saved key and a failed own request never falls back to root credentials", async () => {
+  const fetchBefore = globalThis.fetch;
+  const guestKey = "synthetic-guest-key-only", ownerKey = "synthetic-owner-key-forbidden";
+  const dependencies = syntheticGeminiDependencies({ OWNER_USER_ID: SYNTHETIC_OWNER_ID, GEMINI_PROVIDER: "vercel", VERCEL: "1", GEMINI_API_KEY: ownerKey, AI_GATEWAY_API_KEY: ownerKey }, new Map([[SYNTHETIC_GUEST_ID, guestKey], [SYNTHETIC_OWNER_ID, ownerKey]]));
+  let calls = 0, gatewayReads = 0, environmentReads = 0;
+  dependencies.gatewayToken = async () => { gatewayReads++; return ownerKey; };
+  dependencies.environmentKey = () => { environmentReads++; return ownerKey; };
+  globalThis.fetch = async (input, init) => {
+    calls++;
+    assert.match(String(input), /^https:\/\/generativelanguage\.googleapis\.com\//);
+    assert.equal(new Headers(init?.headers).get("x-goog-api-key"), guestKey);
+    return new Response(JSON.stringify({ error: { message: ownerKey } }), { status: 403 });
+  };
+  try {
+    await assert.rejects(() => scopedGenerateJSON("Return JSON", {}, z.object({}), { credentialWorkspaceId: SYNTHETIC_GUEST_ID }, dependencies), error => error instanceof ApiError && /Google Gemini authorization failed/.test(error.message) && !error.message.includes(ownerKey));
+    assert.deepEqual([calls, gatewayReads, environmentReads], [1, 0, 0]);
+  } finally { globalThis.fetch = fetchBefore; }
+});
+
+test("omitted workspace context is rejected before resolving configuration or reading credentials", async () => {
+  const dependencies = syntheticGeminiDependencies();
+  let lookups = 0;
+  dependencies.configuration = async () => { lookups++; throw new Error("No configuration lookup allowed"); };
+  await assert.rejects(() => scopedGenerateJSON("Return JSON", {}, z.object({}), undefined as never, dependencies), /private workspace is required/);
+  assert.equal(lookups, 0);
 });

@@ -21,6 +21,7 @@ import {
 import type { Preferences } from "@/lib/types";
 import AIConnectionPanel from "./ai-connection-panel";
 import OwnerSignIn from "./owner-sign-in";
+import { DeleteGuestWorkspace } from "./guest-workspace";
 import s from "./panels.module.css";
 
 type Props = {
@@ -28,6 +29,8 @@ type Props = {
   onChange: (preferences: Preferences) => void;
   demo: boolean;
   readOnly?: boolean;
+  workspaceKind?: "owner" | "guest";
+  onStartGuest?: () => void;
   onNotice: (message: string) => void;
 };
 type Config = {
@@ -55,10 +58,14 @@ export default function PreferencesPanel({
   onChange,
   demo,
   readOnly = false,
+  workspaceKind,
+  onStartGuest,
   onNotice,
 }: Props) {
   const [draft, setDraft] = useState(preferences);
   const [config, setConfig] = useState<Config | null>(null);
+  const guest = workspaceKind === "guest";
+  const [sessionKind, setSessionKind] = useState<"guest" | "owner" | null>(workspaceKind || null);
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
   const [gmailConnected, setGmailConnected] = useState<boolean | null>(null);
   const [gmailBusy, setGmailBusy] = useState(false);
@@ -71,22 +78,25 @@ export default function PreferencesPanel({
     fetch("/api/config")
       .then((r) => r.json())
       .then((data) => {
-        if (mounted) setConfig(data);
+        if (mounted) setConfig(guest ? { ...data, services: { ...data.services, gmail: false } } : data);
       })
       .catch(() => {});
     fetch("/api/session")
       .then((r) => r.json())
       .then((data) => {
-        if (mounted) setSessionEmail(data.user?.email || null);
+        if (mounted) {
+          setSessionEmail(data.user?.kind === "guest" ? null : data.user?.email || null);
+          setSessionKind(data.user ? (data.user.kind === "guest" ? "guest" : "owner") : null);
+        }
       })
       .catch(() => {});
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [guest]);
 
   useEffect(() => {
-    if (!sessionEmail) return;
+    if (!sessionEmail || sessionKind !== "owner") return;
     let mounted = true;
     fetch("/api/gmail/status")
       .then(async (response) => {
@@ -98,7 +108,7 @@ export default function PreferencesPanel({
     return () => {
       mounted = false;
     };
-  }, [sessionEmail]);
+  }, [sessionEmail, sessionKind]);
 
   async function disconnectGmail() {
     setGmailBusy(true);
@@ -201,10 +211,10 @@ export default function PreferencesPanel({
         </div>
         <span className={`${s.badge} ${demo ? s.mutedBadge : ""}`}>
           <SlidersHorizontal size={13} />
-          {demo ? "Demo preferences" : readOnly ? "Sign in to edit" : "Your preferences"}
+          {demo ? "Demo preferences" : readOnly ? "Private workspace required" : "Your preferences"}
         </span>
       </div>
-      {readOnly && <div className={s.note}><LockKeyhole size={16} /><span>Owner sign-in below unlocks private search preferences. Public posting details remain available in Discover jobs.</span></div>}
+      {readOnly && <div className={s.note}><LockKeyhole size={16} /><span>Start your own workspace to edit your preferences, or use owner sign-in below. Public posting details remain available in Discover jobs.</span></div>}
       <fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }} aria-label="Editable search preferences">
       <div className={s.grid}>
         <div className={s.card}>
@@ -434,14 +444,21 @@ export default function PreferencesPanel({
         <div className={s.card}>
           <p className={s.eyebrow}>PRIVATE WORKSPACE</p>
           <h3>
-            {sessionEmail ? "You are signed in" : "Connect your workspace"}
+            {guest ? "Your private guest workspace" : sessionEmail ? "You are signed in" : "Connect your workspace"}
           </h3>
           <p>
-            {sessionEmail
+            {guest ? "Your CV, saved jobs and drafts belong only to your browser’s private workspace. No signup email is needed." : sessionEmail
               ? "Your CV, saved jobs and drafts belong to this authenticated account."
               : "Use the owner email configured for this private application. You will receive a secure sign-in link."}
           </p>
-          {sessionEmail ? (
+          {guest ? <>
+            <DeleteGuestWorkspace />
+            <details style={{ marginTop: 22 }}>
+              <summary style={{ cursor: "pointer", fontSize: 12 }}>Project owner? Sign in</summary>
+              <p className={s.helper}>Owner sign-in changes this browser’s active workspace. Download anything you need from your guest space first.</p>
+              <OwnerSignIn enabled={Boolean(config?.services.database)} />
+            </details>
+          </> : sessionEmail ? (
             <>
               <div className={s.note}>
                 <ShieldCheck size={16} />
@@ -459,7 +476,10 @@ export default function PreferencesPanel({
               </button>
             </>
           ) : (
-            <OwnerSignIn enabled={Boolean(config?.services.database)} disabled={Boolean(busy)} />
+            <>
+              {onStartGuest && !demo && <button type="button" className={s.button} style={{ marginTop: 18, marginBottom: 15 }} onClick={onStartGuest}>Start my private workspace</button>}
+              <OwnerSignIn enabled={Boolean(config?.services.database)} disabled={Boolean(busy)} />
+            </>
           )}
         </div>
         <div className={s.card}>
@@ -490,7 +510,7 @@ export default function PreferencesPanel({
               label: "Gmail sending",
               detail: "OAuth credentials; account consent is separate",
             },
-          ].map((service) => (
+          ].filter(service => !guest || service.key !== "gmail").map((service) => (
             <div className={s.configRow} key={service.key}>
               <div>
                 <div className={s.configLabel}>{service.label}</div>
@@ -510,8 +530,8 @@ export default function PreferencesPanel({
               </span>
             </div>
           ))}
-          <AIConnectionPanel enabled={!demo && Boolean(sessionEmail)} onConfiguredChange={configured => setConfig(current => current ? { ...current, services: { ...current.services, gemini: configured } } : current)} />
-          <div className={s.row} style={{ marginTop: 20 }}>
+          <AIConnectionPanel personalOnly={guest} enabled={!demo && Boolean(sessionKind)} onConfiguredChange={configured => setConfig(current => current ? { ...current, services: { ...current.services, gemini: configured } } : current)} />
+          {!guest && <><div className={s.row} style={{ marginTop: 20 }}>
             {gmailConnected ? (
               <>
                 <span className={s.badge}>
@@ -545,7 +565,8 @@ export default function PreferencesPanel({
           <span className={s.helper}>
             Send-only access. No inbox reading. Each application still requires
             your explicit approval.
-          </span>
+          </span></>}
+          {guest && <div className={s.note} style={{ marginTop: 20 }}><Mail size={17} /><span>Prepare and review your letters here, then open a reviewed draft in your own Gmail or use the employer’s application portal. Downloaded attachments must be added manually in Gmail.</span></div>}
         </div>
       </div>
       <div className={s.note}>
@@ -558,6 +579,7 @@ export default function PreferencesPanel({
           The server schedule is configured during deployment. Checking native
           alerts cannot accelerate a job site&apos;s delivery. Source health and
           actual run history are shown in Search activity.
+          {guest && " All guest spaces share the same five-source job catalogue. Your preferences personalize your evaluations; they do not add new job sites or expand collection coverage."}
         </div>
       </div>
     </section>

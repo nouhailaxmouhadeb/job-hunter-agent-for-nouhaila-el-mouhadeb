@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { requireOwner } from "@/lib/server/auth";
+import { requirePrimaryOwner } from "@/lib/server/auth";
 import { jsonError } from "@/lib/server/http";
 import { createOAuthState, gmailConnectURL } from "@/lib/server/gmail";
 export async function GET() {
   try {
-    const owner = await requireOwner(),
+    const owner = await requirePrimaryOwner(),
       state = createOAuthState(owner.id);
     const url = gmailConnectURL(state);
     (await cookies()).set("gmail_oauth_state", state, {

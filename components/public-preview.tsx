@@ -6,20 +6,20 @@ import styles from "./public-preview.module.css";
 type ProtectedArea = "profile" | "saved" | "applications";
 const copy: Record<ProtectedArea, { title: string; description: string }> = {
   profile: {
-    title: "Her experience stays private.",
-    description: "The CV, verified qualifications and personal profile belong to Nouhaila's authenticated workspace. Public visitors can browse current job postings without accessing her documents.",
+    title: "Your CV. Your own job search.",
+    description: "Open a private guest workspace, upload your CV and explore the same Dubai–Paris opportunities with your own preferences and evaluations. Your documents stay separate from the creator’s workspace.",
   },
   saved: {
-    title: "A shortlist, just for Nouhaila.",
-    description: "Saved opportunities and personal tracking statuses are visible only after owner sign-in. You can still explore the live public job feed.",
+    title: "A shortlist, just for you.",
+    description: "Start your own private workspace to save opportunities and track your progress. You can browse the live public job feed before adding your CV.",
   },
   applications: {
     title: "Applications need a private workspace.",
-    description: "Cover letters, recipients, email drafts and approval records are private. Every application requires Nouhaila's explicit approval before Gmail can send it.",
+    description: "Keep your cover letters and application drafts in your own private workspace. Review every detail before opening a draft in your Gmail account or submitting on an employer’s portal.",
   },
 };
 
-export default function PublicWorkspaceGate({ section, onSignIn, onDiscover }: { section: ProtectedArea; onSignIn: () => void; onDiscover: () => void }) {
+export default function PublicWorkspaceGate({ section, onStartGuest, onSignIn, onDiscover }: { section: ProtectedArea; onStartGuest: () => void; onSignIn: () => void; onDiscover: () => void }) {
   const content = copy[section];
   return <section className={styles.gate} aria-label="Private workspace sign-in required">
     <span className={styles.lock}><LockKeyhole size={27} strokeWidth={1.4} /></span>
@@ -27,8 +27,9 @@ export default function PublicWorkspaceGate({ section, onSignIn, onDiscover }: {
     <h2>{content.title}</h2>
     <p>{content.description}</p>
     <div className={styles.actions}>
-      <button type="button" className="button primary" onClick={onSignIn}>Owner sign-in <ArrowRight size={15} /></button>
+      <button type="button" className="button primary" onClick={onStartGuest}>Use my CV <ArrowRight size={15} /></button>
       <button type="button" className="button secondary" onClick={onDiscover}>Browse live opportunities</button>
+      <button type="button" className="text-button" onClick={onSignIn}>Owner sign-in</button>
     </div>
     <span className={styles.note}><ShieldCheck size={13} /> Public postings. Private decisions.</span>
   </section>;

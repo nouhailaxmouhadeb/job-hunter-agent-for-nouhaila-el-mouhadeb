@@ -6,6 +6,7 @@ import { gmailConfigured } from "@/lib/server/gmail";
 export async function GET() {
   try {
     const owner = await requireOwner();
+    if (owner.kind === "guest") return NextResponse.json({ configured: false, connected: false, webCompose: true, scope: "gmail.send" });
     const { data, error } = await adminDb()
       .from("oauth_tokens")
       .select("provider")

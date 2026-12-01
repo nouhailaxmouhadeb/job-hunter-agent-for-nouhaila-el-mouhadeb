@@ -13,8 +13,9 @@ type AIStatus = {
   notice?: string;
 };
 
-export default function AIConnectionPanel({ enabled, onConfiguredChange }: {
+export default function AIConnectionPanel({ enabled, personalOnly = false, onConfiguredChange }: {
   enabled: boolean;
+  personalOnly?: boolean;
   onConfiguredChange?: (configured: boolean) => void;
 }) {
   const [configuration, setConfiguration] = useState<AIStatus | null>(null);
@@ -99,7 +100,7 @@ export default function AIConnectionPanel({ enabled, onConfiguredChange }: {
 
   return <section aria-label="Private AI connection" style={{ marginTop: 22 }}>
     <h4 style={{ marginBottom: 8 }}>Connect your evaluations</h4>
-    <p>Use the configured Vercel connection, or save your own Google AI Studio key to select direct Gemini.</p>
+    <p>{personalOnly ? "Add your own Google AI Studio key for Gemini evaluations and letters. This space never uses Nouhaila’s AI connection." : "Use the configured Vercel connection, or save your own Google AI Studio key to select direct Gemini."}</p>
     {enabled && <>
       <span className={s.helper} style={{ marginTop: 10 }}>
         {configuration?.hasOwnerKey ? "Private Google key saved · Direct Gemini selected." : "No private Google key saved."}

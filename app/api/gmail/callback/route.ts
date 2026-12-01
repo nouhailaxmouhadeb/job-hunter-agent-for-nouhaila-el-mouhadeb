@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { requireOwner } from "@/lib/server/auth";
+import { requirePrimaryOwner } from "@/lib/server/auth";
 import { ApiError, appOrigin, jsonError } from "@/lib/server/http";
 import { exchangeGmailCode, verifyOAuthState } from "@/lib/server/gmail";
 import { safeEqual } from "@/lib/approval";
 export async function GET(request: Request) {
   try {
-    const owner = await requireOwner(),
+    const owner = await requirePrimaryOwner(),
       params = new URL(request.url).searchParams;
     const state = params.get("state") || "",
       code = params.get("code");

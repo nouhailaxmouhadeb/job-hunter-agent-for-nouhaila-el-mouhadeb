@@ -52,6 +52,7 @@ import { getSourceDefinitions, type SourceDefinition } from "@/lib/sources";
 import ProfilePanel from "./profile-panel";
 import PreferencesPanel from "./preferences-panel";
 import ApplicationComposer from "./application-composer";
+import GuestWorkspaceStart from "./guest-workspace";
 import PublicWorkspaceGate, { EvaluationQueuePanel } from "./public-preview";
 
 type View =
@@ -71,7 +72,7 @@ const views = [
   { id: "activity", label: "Search activity", icon: History },
 ] as const;
 const sourceNames = getSourceDefinitions().map(source => source.name);
-type WorkspaceMode = "loading" | "owner" | "public" | "demo" | "unavailable";
+type WorkspaceMode = "loading" | "owner" | "guest" | "public" | "demo" | "unavailable";
 type EvaluationQueue = { items: { job_id: string; status: string; attempts: number; last_error: string | null; next_attempt_at: string; updated_at: string }[]; counts: Record<string, number>; boundedTo: number };
 const statusLabels: Record<ApplicationStatus, string> = {
   saved: "Saved",
@@ -167,8 +168,11 @@ export default function Dashboard() {
   const [mode, setMode] = useState<WorkspaceMode>("loading");
   const demo = mode === "demo";
   const owner = mode === "owner";
+  const guest = mode === "guest";
+  const authenticated = owner || guest;
   const publicPreview = mode === "public";
-  const privateLocked = !owner && !demo;
+  const privateLocked = !authenticated && !demo;
+  const [guestSetup, setGuestSetup] = useState(false);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [sources, setSources] = useState<SourceDefinition[]>(getSourceDefinitions());
   const [lastSearchAt, setLastSearchAt] = useState<string | null>(null);
@@ -207,6 +211,11 @@ export default function Dashboard() {
     window.history.replaceState(null, "", `#${next}`);
   }, []);
 
+  const openGuestWorkspace = useCallback(() => {
+    setDetail(null); setComposing(null); setImporting(false); setMobileNav(false);
+    setGuestSetup(true);
+  }, []);
+
   const load = useCallback(async () => {
     const generation = ++loadGeneration.current;
     setLoading(true);
@@ -216,7 +225,7 @@ export default function Dashboard() {
       const session = explicitDemo ? { user: null, configured: false } : await api("/api/session");
       if (generation !== loadGeneration.current) return;
       if (session.user) {
-        setMode("owner");
+        setMode(session.user.kind === "guest" ? "guest" : "owner");
         const results = await Promise.allSettled([
           api("/api/jobs"), api("/api/saved"), api("/api/preferences"),
           api("/api/cv"), api("/api/search/history"), api("/api/applications"),
@@ -275,7 +284,7 @@ export default function Dashboard() {
     catch (cause) { setQueueError(cause instanceof Error ? cause.message : "Evaluation status is unavailable."); }
   }, []);
   useEffect(() => {
-    if (!owner) return;
+    if (!authenticated) return;
     let active = true;
     const refresh = async () => {
       const [queue, listings] = await Promise.allSettled([api("/api/evaluate/pending"), api("/api/jobs")]);
@@ -290,14 +299,14 @@ export default function Dashboard() {
     };
     const timer = setInterval(() => void refresh(), 30_000);
     return () => { active = false; clearInterval(timer); };
-  }, [owner, cv?.id, refreshQueue]);
+  }, [authenticated, cv?.id, refreshQueue]);
   const signIn = useCallback(() => {
     setDetail(null); setComposing(null); setImporting(false);
     notify("Sign in as the owner to use your private CV, scores and application tools.");
     navigate("settings");
   }, [navigate, notify]);
   const resumeEvaluations = async () => {
-    if (!owner) { signIn(); return; }
+    if (!authenticated) { openGuestWorkspace(); return; }
     setResumingQueue(true);
     try { const result = await api("/api/evaluate/pending", { method: "POST", body: "{}" }); notify(result.message || `${result.resumed} evaluations resumed.`); await refreshQueue(); }
     catch (cause) { notify(cause instanceof Error ? cause.message : "The queue could not be resumed."); }
@@ -306,7 +315,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     void load();
-    const initial = window.location.hash.slice(1);
+    const initial = window.location.hash.slice(1) || new URLSearchParams(window.location.search).get("section");
     if ([...views.map((v) => v.id), "settings"].includes(initial as View))
       setView(initial as View);
     setToday(
@@ -345,7 +354,7 @@ export default function Dashboard() {
   }, [notice]);
 
   const updateSaved = async (job: Job, status: ApplicationStatus | null) => {
-    if (privateLocked) { signIn(); return; }
+    if (privateLocked) { openGuestWorkspace(); return; }
     const previous = saved;
     setSaved((current) => {
       const next = { ...current };
@@ -371,7 +380,7 @@ export default function Dashboard() {
   };
   const runSearch = async () => {
     if (publicPreview) { await load(); return; }
-    if (privateLocked) { signIn(); return; }
+    if (privateLocked) { openGuestWorkspace(); return; }
     if (demo) {
       notify(
         "Connect your account and an authorized job source in Settings to run a real search.",
@@ -397,7 +406,7 @@ export default function Dashboard() {
     }
   };
   const evaluate = async (job: Job) => {
-    if (privateLocked) { signIn(); return; }
+    if (privateLocked) { openGuestWorkspace(); return; }
     if (demo) {
       notify(
         "Sample scores are illustrative. Upload and verify your CV in the connected workspace for a real evaluation.",
@@ -513,10 +522,10 @@ export default function Dashboard() {
             Settings & connections
           </button>
           <button className="owner-card" onClick={() => navigate("profile")}>
-            <span className="avatar">NE</span>
+            <span className="avatar">{owner || demo ? "NE" : <UserRound size={20} />}</span>
             <span>
-              <strong>Nouhaila El Mouhadeb</strong>
-              <small>My personal agent</small>
+              <strong>{guest ? "Your private workspace" : owner || demo ? "Nouhaila El Mouhadeb" : "Your next opportunity"}</strong>
+              <small>{guest ? "Guest access · this browser" : owner || demo ? "My personal agent" : "Start with your own CV"}</small>
             </span>
             <ChevronDown size={15} />
           </button>
@@ -538,6 +547,7 @@ export default function Dashboard() {
           </div>
           <div className="topbar-actions">
             <span className="today">{today}</span>
+            {publicPreview && <button className="button primary" onClick={() => openGuestWorkspace()}><Upload size={15} />Use my CV</button>}
             <span className="topbar-divider" />
             <div className="notification-wrapper">
               <button
@@ -573,7 +583,7 @@ export default function Dashboard() {
               aria-label="Open my profile"
               onClick={() => navigate("profile")}
             >
-              NE
+              {owner || demo ? "NE" : <UserRound size={17} />}
             </button>
           </div>
         </header>
@@ -591,10 +601,10 @@ export default function Dashboard() {
                   Connect workspace <ArrowUpRight size={13} />
                 </button>
               </>
-            ) : owner ? (
+            ) : authenticated ? (
               <>
-                <strong>Private workspace</strong>
-                <span>Your CV and applications are visible only to you.</span>
+                <strong>{guest ? "Your private guest workspace" : "Private workspace"}</strong>
+                <span>{guest ? "Your CV, scores and saved jobs stay separate. Kept for 7 days of inactivity." : "Your CV and applications are visible only to you."}</span>
                 <ShieldCheck size={15} />
               </>
             ) : publicPreview ? (
@@ -654,7 +664,7 @@ export default function Dashboard() {
               </h1>
               <p>
                 {view === "overview"
-                  ? publicPreview ? "Explore current opportunities collected for Nouhaila’s internship search." : "Welcome back, Nouhaila. Let’s get you closer to the right internship."
+                  ? publicPreview ? "Explore current Dubai–Paris opportunities. Add your own CV for a personal match." : guest ? "Welcome to your own workspace. Start with your CV, then make the search yours." : owner || demo ? "Welcome back, Nouhaila. Let’s get you closer to the right internship." : "A focused job search, with a private space for your CV and applications."
                   : view === "discover"
                     ? "Focused on the roles, places and skills that move you forward."
                     : view === "saved"
@@ -685,25 +695,29 @@ export default function Dashboard() {
             )}
           </div>
 
-          {owner && ["overview", "discover", "profile", "settings"].includes(view) && (
+          {authenticated && ["overview", "discover", "profile", "settings"].includes(view) && (
             <EvaluationQueuePanel counts={evaluationQueue?.counts || {}} error={queueError} blockedReason={evaluationQueue?.items.find(item => item.status === "blocked")?.last_error || null} resuming={resumingQueue} onResume={() => void resumeEvaluations()} />
           )}
 
           {privateLocked && (view === "profile" || view === "saved" || view === "applications") ? (
-            <PublicWorkspaceGate section={view} onSignIn={signIn} onDiscover={() => navigate("discover")} />
+            <PublicWorkspaceGate section={view} onStartGuest={() => openGuestWorkspace()} onSignIn={signIn} onDiscover={() => navigate("discover")} />
           ) : view === "profile" ? (
             <ProfilePanel
               cv={cv}
               demo={demo}
-              onChange={(next) => { setCV(next); setJobs(current => current.map(job => ({ ...job, evaluation: undefined }))); if (owner) void refreshQueue(); }}
+              guest={guest}
+              onConfigureAI={() => navigate("settings")}
+              onChange={(next) => { setCV(next); setJobs(current => current.map(job => ({ ...job, evaluation: undefined }))); if (authenticated) void refreshQueue(); }}
               onNotice={notify}
             />
           ) : view === "settings" ? (
             <PreferencesPanel
               preferences={preferences}
-              onChange={(next) => { setPreferences(next); if (owner) { setJobs(current => current.map(job => ({ ...job, evaluation: undefined }))); void refreshQueue(); } }}
+              onChange={(next) => { setPreferences(next); if (authenticated) { setJobs(current => current.map(job => ({ ...job, evaluation: undefined }))); void refreshQueue(); } }}
               demo={demo}
               readOnly={privateLocked}
+              workspaceKind={guest ? "guest" : owner ? "owner" : undefined}
+              onStartGuest={() => openGuestWorkspace()}
               onNotice={notify}
             />
           ) : view === "activity" ? (
@@ -769,21 +783,21 @@ export default function Dashboard() {
                     label={publicPreview ? "PRIVATE CV MATCHES" : demo ? "SAMPLE STRONG MATCHES" : "STRONG MATCHES"}
                     value={publicPreview ? "—" : highMatch}
                     icon={Target}
-                    note={publicPreview ? "Available in Nouhaila’s private workspace" : "Compatibility score of 8+"}
+                    note={publicPreview ? "Start your private workspace" : "Compatibility score of 8+"}
                     accent={!publicPreview}
                   />
                   <Stat
                     label="SAVED FOR LATER"
                     value={publicPreview ? "—" : savedCount}
                     icon={Bookmark}
-                    note={publicPreview ? "Owner sign-in required" : "Your considered shortlist"}
+                    note={publicPreview ? "Use your own private workspace" : "Your considered shortlist"}
                   />
                   <Stat
                     label="APPLICATIONS TRACKED"
                     value={publicPreview ? "—" : demo ? 0 : applicationCount}
                     icon={Send}
                     note={
-                      publicPreview ? "Owner sign-in required" : demo
+                      publicPreview ? "Use your own private workspace" : demo
                         ? "No emails sent in demo mode"
                         : "Includes manually tracked applications"
                     }
@@ -812,7 +826,7 @@ export default function Dashboard() {
                     </div>
                     <button
                       className="text-button import-button"
-                      onClick={() => privateLocked ? signIn() : setImporting(true)}
+                      onClick={() => privateLocked ? openGuestWorkspace() : setImporting(true)}
                     >
                       <Plus size={15} />
                       Import a job
@@ -1020,7 +1034,7 @@ export default function Dashboard() {
                       <span>
                         {demo
                           ? "Every listing above is fictional. Real opportunities appear after you connect a source."
-                          : publicPreview ? "Public posting details only. Personal evaluations require owner sign-in. Always review the original posting." : "Scores support your judgment. Always review the original posting."}
+                          : publicPreview ? "Public posting details only. Start your own workspace for CV evaluations. Always review the original posting." : "Scores support your judgment. Always review the original posting."}
                       </span>
                     </div>
                   )}
@@ -1110,15 +1124,15 @@ export default function Dashboard() {
                           : "Better matches start with you."}
                       </h3>
                       <p>
-                        {privateLocked ? "Nouhaila’s CV and verified qualifications stay in her authenticated workspace." : cv?.verified
+                        {privateLocked ? "Add your own CV in a separate guest workspace to get personal evaluations of these opportunities." : cv?.verified
                           ? `${cv.fileName} is ready for evidence-based evaluations.`
                           : "Add your CV to turn possibilities into personal recommendations."}
                       </p>
                       <button
                         className="text-button"
-                        onClick={() => privateLocked ? signIn() : navigate("profile")}
+                        onClick={() => privateLocked ? openGuestWorkspace() : navigate("profile")}
                       >
-                        {privateLocked ? "Owner sign-in" : cv ? "Review my profile" : "Add my CV"}
+                        {privateLocked ? "Use my CV" : cv ? "Review my profile" : "Add my CV"}
                         <ArrowRight size={14} />
                       </button>
                     </div>
@@ -1148,6 +1162,7 @@ export default function Dashboard() {
           </footer>
         </main>
       </div>
+      {guestSetup && <GuestWorkspaceStart onClose={() => setGuestSetup(false)} />}
       {notice && (
         <div className="toast" role="status">
           <span>
@@ -1172,7 +1187,7 @@ export default function Dashboard() {
             void updateSaved(detail, saved[detail.id] ? null : "saved")
           }
           onPrepare={() => {
-            if (privateLocked) { signIn(); return; }
+            if (privateLocked) { openGuestWorkspace(); return; }
             setComposing(detail);
             setDetail(null);
           }}
@@ -1186,6 +1201,7 @@ export default function Dashboard() {
           job={composing}
           initialDraft={drafts.find((d) => d.jobId === composing.id)}
           demo={demo}
+          allowDirectGmail={owner}
           onClose={() => {
             setComposing(null);
             if (!demo) void load();
@@ -1327,7 +1343,7 @@ function JobCard({
           )}
         </span>
         <span className="score-caption">
-          {privateLocked ? "Owner sign-in for CV matches" : job.demo
+          {privateLocked ? "Private workspace for CV matches" : job.demo
             ? "Sample match"
             : score != null
               ? `${job.evaluation?.confidence === "low" || job.evaluation?.unknowns.length ? "Provisional" : "Compatibility"} score`
@@ -1525,7 +1541,7 @@ function JobDetails({
         <div className="detail-actions">
           <button className="button primary" onClick={onPrepare}>
             <FileText size={15} />
-            {privateLocked ? "Sign in to prepare" : "Prepare application"}
+            {privateLocked ? "Use my CV to prepare" : "Prepare application"}
           </button>
           <button className="button secondary" onClick={onSave}>
             <Bookmark size={15} fill={saved ? "currentColor" : "none"} />
@@ -1534,7 +1550,7 @@ function JobDetails({
           {!job.demo && (
             <button className="button secondary" onClick={onEvaluate}>
               <Sparkles size={15} />
-              {privateLocked ? "Sign in for CV evaluation" : evaluation ? "Re-evaluate" : "Evaluate with my CV"}
+              {privateLocked ? "Use my CV for evaluation" : evaluation ? "Re-evaluate" : "Evaluate with my CV"}
             </button>
           )}
         </div>
@@ -1566,7 +1582,7 @@ function JobDetails({
               ))}
           </div>
         )}
-        {privateLocked && <div className="sample-notice"><LockKeyhole size={15} />Personal compatibility scores, CV evidence and application tracking are available only in Nouhaila’s private workspace.</div>}
+        {privateLocked && <div className="sample-notice"><LockKeyhole size={15} />Start your own private workspace to upload your CV, see personal compatibility scores and track applications.</div>}
         <div className="detail-section">
           <h3>About the opportunity</h3>
           <p className="posting-text">{job.description}</p>

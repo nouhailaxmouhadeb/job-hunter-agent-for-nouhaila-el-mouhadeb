@@ -5,8 +5,10 @@ import {
   evaluationCacheKey,
   redactContactDetails,
   cvAvailabilityWarnings,
+  prepareMaterials,
 } from "../lib/server/gemini";
 import { DEFAULT_PREFERENCES, type CVProfile, type Job } from "../lib/types";
+import { syntheticGeminiDependencies, SYNTHETIC_GUEST_ID, SYNTHETIC_OWNER_ID } from "./helpers/gemini";
 const job: Job = {
   id: "job",
   title: "CRM Intern",
@@ -80,16 +82,12 @@ test("Contact redaction preserves education years and dates", () => {
 });
 test("Unverified CV cannot trigger a Gemini request", async () => {
   await assert.rejects(
-    () => evaluateJob(job, { ...cv, verified: false }, DEFAULT_PREFERENCES),
+    () => evaluateJob(job, { ...cv, verified: false }, DEFAULT_PREFERENCES, SYNTHETIC_OWNER_ID, syntheticGeminiDependencies()),
     /verify/,
   );
 });
 test("Fabricated tool matches and missing skills without job evidence are discarded", async () => {
-  const originalFetch = globalThis.fetch,
-    originalKey = process.env.GEMINI_API_KEY,
-    originalProvider = process.env.GEMINI_PROVIDER;
-  process.env.GEMINI_API_KEY = "test-key-never-sent";
-  process.env.GEMINI_PROVIDER = "google";
+  const originalFetch = globalThis.fetch;
   globalThis.fetch = async () =>
     new Response(
       JSON.stringify({
@@ -140,15 +138,11 @@ test("Fabricated tool matches and missing skills without job evidence are discar
       { status: 200 },
     );
   try {
-    const evaluated = await evaluateJob(job, cv, DEFAULT_PREFERENCES);
+    const evaluated = await evaluateJob(job, cv, DEFAULT_PREFERENCES, SYNTHETIC_OWNER_ID, syntheticGeminiDependencies());
     assert.deepEqual(evaluated.matchingSkills, ["Excel"]);
     assert.deepEqual(evaluated.missingSkills, ["SQL"]);
   } finally {
     globalThis.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
-    else process.env.GEMINI_API_KEY = originalKey;
-    if (originalProvider === undefined) delete process.env.GEMINI_PROVIDER;
-    else process.env.GEMINI_PROVIDER = originalProvider;
   }
 });
 
@@ -165,9 +159,6 @@ test("Explicit CV availability disagreements remain unresolved profile warnings"
 
 test("Short model quotes preserve source proficiency and cannot turn NoSQL into SQL", async () => {
   const originalFetch = globalThis.fetch;
-  const originalKey = process.env.GEMINI_API_KEY, originalProvider = process.env.GEMINI_PROVIDER;
-  process.env.GEMINI_API_KEY = "test-key-never-sent";
-  process.env.GEMINI_PROVIDER = "google";
   const qualifiedCV: CVProfile = {
     ...cv,
     text: "Google Ads (foundational knowledge)\nMailchimp: independent practice with fictitious CRM data.\nEnglish — B2 (TOEIC)\nNoSQL database coursework.",
@@ -190,14 +181,33 @@ test("Short model quotes preserve source proficiency and cannot turn NoSQL into 
     unknowns: [], breakdown: [],
   }) }] } }] }), { status: 200 });
   try {
-    const evaluated = await evaluateJob(listing, qualifiedCV, DEFAULT_PREFERENCES);
+    const evaluated = await evaluateJob(listing, qualifiedCV, DEFAULT_PREFERENCES, SYNTHETIC_OWNER_ID, syntheticGeminiDependencies());
     assert.deepEqual(evaluated.matchingSkills, [
       "Google Ads — foundational evidence only", "Mailchimp — practice/academic evidence only", "English — CV level B2",
     ]);
     assert.deepEqual(evaluated.missingSkills, ["SQL"]);
   } finally {
     globalThis.fetch = originalFetch;
-    if (originalKey === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = originalKey;
-    if (originalProvider === undefined) delete process.env.GEMINI_PROVIDER; else process.env.GEMINI_PROVIDER = originalProvider;
   }
+});
+
+test("guest application prompt derives candidate identity only from the verified guest CV", async () => {
+  const originalFetch = globalThis.fetch;
+  const guestCV: CVProfile = { ...cv, id: "synthetic-guest-cv", text: "Alex Example\nSkills: Excel.", facts: { education: [], experience: [], skills: ["Excel"], languages: [] } };
+  const dependencies = syntheticGeminiDependencies({ OWNER_USER_ID: SYNTHETIC_OWNER_ID, GEMINI_PROVIDER: "vercel", VERCEL: "1" }, new Map([[SYNTHETIC_GUEST_ID, "synthetic-guest-private-key"]]));
+  globalThis.fetch = async (_input, init) => {
+    const payload = JSON.parse(String(init?.body));
+    const prompt = payload.systemInstruction.parts[0].text;
+    assert.match(prompt, /candidate identified only by the supplied verified CV/);
+    assert.match(prompt, /otherwise omit the name/);
+    assert.equal(prompt.includes("Nouhaila"), false);
+    const candidateData = JSON.parse(payload.contents[0].parts[0].text);
+    assert.equal(candidateData.cv.text, guestCV.text);
+    assert.equal(new Headers(init?.headers).get("x-goog-api-key"), "synthetic-guest-private-key");
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ subject: "Application", body: "Draft for review", coverLetter: "Dear recruitment team,\nAlex Example" }) }] } }] }), { status: 200 });
+  };
+  try {
+    const materials = await prepareMaterials(job, guestCV, "en", DEFAULT_PREFERENCES, SYNTHETIC_GUEST_ID, dependencies);
+    assert.match(materials.coverLetter, /Alex Example/);
+  } finally { globalThis.fetch = originalFetch; }
 });

@@ -1,0 +1,17 @@
+.dialog{width:min(560px,calc(100% - 32px));max-height:calc(100dvh - 40px);overflow-y:auto;border:1px solid #3a5548;border-radius:22px;padding:35px;background:linear-gradient(145deg,#172b20,#101c16);color:#e5f0e9;box-shadow:0 30px 110px #0009}
+.dialog::backdrop{background:#07120dcc;backdrop-filter:blur(8px)}
+.close{position:absolute;top:15px;right:15px}
+.icon{display:flex;align-items:center;justify-content:center;width:55px;height:55px;border:1px solid #42624c;border-radius:16px;background:#244332;color:#c3eed3;margin-bottom:24px}
+.eyebrow{font-size:10px!important;letter-spacing:1.6px;color:#b1dfc2!important;font-weight:650}
+.dialog h2{font-size:29px;font-weight:550;letter-spacing:-.7px;margin:12px 0}
+.dialog p,.delete p{font-size:13px;line-height:1.8;color:#a6bbad}
+.facts{border-block:1px solid #304537;margin:24px 0 18px;padding:17px 0;display:grid;gap:15px}
+.facts>div{display:flex;gap:12px;align-items:flex-start}
+.facts svg{flex-shrink:0;color:#b2d8be;margin-top:3px}
+.facts p{margin:0;font-size:12px}
+.facts strong{display:block;color:#e0ede4;font-size:13px;margin-bottom:3px}
+.retention{font-size:11px!important;margin-bottom:22px}
+.error{color:#f0b5ac!important;overflow-wrap:anywhere}
+.delete{border-top:1px solid #304537;margin-top:23px;padding-top:12px}
+.delete button{font-size:12px;max-width:100%}
+@media(max-width:600px){.dialog{padding:28px 22px}.dialog h2{font-size:25px}.dialog>button:last-child{width:100%}}

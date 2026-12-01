@@ -47,7 +47,19 @@ Dans le parcours Gmail web, approuve le brouillon exact, télécharge le CV et l
 
 Le mode API est une option séparée : il nécessite un client OAuth Google, la permission `gmail.send` et le consentement du compte. Sa configuration est décrite dans [DEPLOYMENT.md](DEPLOYMENT.md). Une connexion Gmail dans ChatGPT ne fournit pas de jeton réutilisable au site Vercel.
 
-## 5. Rendre le code accessible au professeur
+## 5. Permettre aux visiteurs d’utiliser leur CV
+
+L’entrée **Use my CV** crée un espace invité privé dans le navigateur, sans inscription par email. Le visiteur importe son propre PDF ou DOCX, relit les extraits puis valide uniquement les faits présents dans son document. Il consulte le même catalogue public, avec ses propres préférences, scores, favoris et brouillons. Ton CV, tes scores et tes connexions ne sont jamais copiés dans son espace.
+
+L’espace invité expire après **sept jours d’inactivité**. Il n’a pas de récupération par email : changer de navigateur ou effacer les cookies peut faire perdre l’accès. Le visiteur doit télécharger ses documents à conserver et peut supprimer son espace depuis son contrôle de suppression. Le pilote accepte 50 espaces invités au maximum, avec deux CV originaux et 20 versions par espace.
+
+La consultation et les favoris fonctionnent sans clé IA. Pour obtenir des évaluations et des lettres, chaque visiteur enregistre **sa propre clé Google AI Studio** dans ses réglages et valide son CV. Il ne peut pas utiliser ta clé, le budget Gateway du projet ou ta connexion Gmail. Les quotas et éventuels frais Google sont liés à sa clé.
+
+Les invités utilisent uniquement le parcours Gmail web : leur propre session Gmail, leurs pièces jointes manuelles et leur clic final sur Envoyer. Le mode API OAuth reste réservé au compte propriétaire.
+
+Le statut de mise en service et les vérifications réelles du parcours invité doivent être confirmés dans [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md) ; les preuves du parcours propriétaire ne les remplacent pas.
+
+## 6. Rendre le code accessible au professeur
 
 La publication du code a été autorisée, mais le connecteur ne possède pas les droits administrateur GitHub nécessaires pour changer sa visibilité. Depuis ton compte, ouvre :
 

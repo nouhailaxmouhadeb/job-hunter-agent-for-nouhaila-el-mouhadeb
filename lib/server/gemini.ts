@@ -16,7 +16,9 @@ import {
   gatewayBearerToken,
   geminiConfiguration,
   resolvedGeminiConfiguration,
+  isWorkspaceId,
   type GeminiConfiguration,
+  type WorkspaceGeminiConfiguration,
 } from "./ai-config";
 
 export function evaluationCacheKey(
@@ -163,18 +165,45 @@ function resultText(body: unknown, provider: GeminiConfiguration["provider"]): s
   throw new ApiError(502, "Gemini returned no usable response.");
 }
 
+export interface GeminiRequestOptions {
+  credentialWorkspaceId: string;
+  maxOutputTokens?: number;
+}
+
+/** Injectable provider boundaries keep transport tests synthetic and offline. */
+export interface GeminiRequestDependencies {
+  configuration(workspaceId: string): Promise<WorkspaceGeminiConfiguration>;
+  privateKey(workspaceId: string): Promise<string>;
+  gatewayToken(): Promise<string>;
+  environmentKey(): string | undefined;
+}
+
+const defaultGeminiDependencies: GeminiRequestDependencies = {
+  configuration: workspaceId => resolvedGeminiConfiguration(workspaceId),
+  privateKey: async workspaceId => (await import("./ai-credentials")).savedGeminiKey(workspaceId),
+  gatewayToken: () => gatewayBearerToken(),
+  environmentKey: () => process.env.GEMINI_API_KEY?.trim(),
+};
+
 export async function generateJSON<T>(
   instruction: string,
   data: unknown,
   schema: z.ZodType<T>,
-  options: { maxOutputTokens?: number } = {},
+  options: GeminiRequestOptions,
+  dependencies: GeminiRequestDependencies = defaultGeminiDependencies,
 ): Promise<T> {
+  if (!isWorkspaceId(options?.credentialWorkspaceId)) {
+    throw new ApiError(403, "An active private workspace is required for AI requests.");
+  }
   const maxOutputTokens = options.maxOutputTokens ?? AI_MAX_OUTPUT_TOKENS;
   if (!Number.isInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > AI_MAX_OUTPUT_TOKENS) {
     throw new ApiError(400, "The AI output limit must be a positive integer within the configured maximum.");
   }
-  const configuration = await resolvedGeminiConfiguration();
+  const configuration = await dependencies.configuration(options.credentialWorkspaceId);
   if (!configuration.configured) {
+    if (configuration.credentialScope === "private-workspace") {
+      throw new ApiError(503, "Add your own Google AI Studio key in Settings before evaluating your CV. Each private workspace uses its own key; no shared account or Gateway credentials were used.");
+    }
     throw new ApiError(503, configuration.provider === "vercel"
       ? "Vercel AI Gateway is not configured for this runtime. Link a Vercel project or configure its server-side Gateway credentials."
       : "Google Gemini is not configured. Add your private Google AI Studio key in Settings, configure the server key securely, or select Vercel AI Gateway on a linked Vercel deployment.");
@@ -190,9 +219,10 @@ export async function generateJSON<T>(
   let response: Response;
   try {
     if (configuration.provider === "vercel") {
+      if (configuration.credentialScope !== "primary-owner") throw new ApiError(403, "This private workspace cannot use the application's Gateway connection.");
       // Obtain OIDC at use time, never once at module initialization. Vercel
       // rotates the credential across invocations and supplies request context.
-      const bearer = await gatewayBearerToken();
+      const bearer = await dependencies.gatewayToken();
       response = await fetch("https://ai-gateway.vercel.sh/v1/chat/completions", {
         method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` },
         body: JSON.stringify({
@@ -205,8 +235,9 @@ export async function generateJSON<T>(
       });
     } else {
       const apiKey = configuration.authentication === "owner-google-api-key"
-        ? await (await import("./ai-credentials")).savedGeminiKey()
-        : process.env.GEMINI_API_KEY!.trim();
+        ? await dependencies.privateKey(options.credentialWorkspaceId)
+        : configuration.credentialScope === "primary-owner" ? dependencies.environmentKey() : undefined;
+      if (!apiKey) throw new ApiError(503, "Add your own Google AI Studio key in Settings. No shared credentials or provider fallback were used.");
       const thinkingConfig = /^gemini-2\.5-/.test(configuration.model)
         ? { thinkingBudget: 0 }
         : /^gemini-[3-9]/.test(configuration.model)
@@ -272,6 +303,8 @@ export async function evaluateJob(
   job: Job,
   cv: CVProfile,
   preferences: Preferences,
+  credentialWorkspaceId: string,
+  dependencies?: GeminiRequestDependencies,
 ): Promise<Evaluation> {
   if (!cv.verified)
     throw new ApiError(
@@ -294,6 +327,8 @@ export async function evaluateJob(
       },
     },
     evidenceSchema,
+    { credentialWorkspaceId },
+    dependencies,
   );
   const searchableCV = JSON.stringify(cv.facts) + "\n" + text;
   const searchableJob = `${job.title}\n${job.description}`;
@@ -370,7 +405,9 @@ export async function prepareMaterials(
   job: Job,
   cv: CVProfile,
   language: Language,
-  preferences?: Preferences,
+  preferences: Preferences | undefined,
+  credentialWorkspaceId: string,
+  dependencies?: GeminiRequestDependencies,
 ) {
   if (!cv.verified)
     throw new ApiError(
@@ -378,7 +415,7 @@ export async function prepareMaterials(
       "Verify your CV before generating application materials.",
     );
   return generateJSON(
-    `Write editable application materials in ${language === "fr" ? "French" : "English"} for Nouhaila El Mouhadeb. Required JSON: {subject:string,body:string,coverLetter:string}. Use only supplied verified CV facts and exact job information. No invented results, employers, skills, fluency, duties, or personal anecdotes. Do not mention unknown eligibility as fact. Use a neutral greeting if recruiter name unknown; never create recipient addresses. The email can mention a CV attached because sending requires a reviewed CV attachment. Produce a concise email and separate tailored cover letter. Keep each candidate assertion grounded in supplied facts. Preserve exact skill/language levels; never rewrite B2 as fluent or foundational knowledge as expertise. Distinguish fictitious/practice CRM projects and coursework from actual employment. If search preferences are not supplied, omit all availability/start-date claims. If CV and supplied preferences disagree, omit disputed availability claims rather than silently resolving them.`,
+    `Write editable application materials in ${language === "fr" ? "French" : "English"} for the candidate identified only by the supplied verified CV. The application's branding and workspace owner are not candidate identity. Use a name/signature only when explicitly evidenced in the supplied CV; otherwise omit the name for the candidate to review. Required JSON: {subject:string,body:string,coverLetter:string}. Use only supplied verified CV facts and exact job information. No invented results, employers, skills, fluency, duties, or personal anecdotes. Do not mention unknown eligibility as fact. Use a neutral greeting if recruiter name unknown; never create recipient addresses. The email can mention a CV attached because sending requires a reviewed CV attachment. Produce a concise email and separate tailored cover letter. Keep each candidate assertion grounded in supplied facts. Preserve exact skill/language levels; never rewrite B2 as fluent or foundational knowledge as expertise. Distinguish fictitious/practice CRM projects and coursework from actual employment. If search preferences are not supplied, omit all availability/start-date claims. If CV and supplied preferences disagree, omit disputed availability claims rather than silently resolving them.`,
     {
       cv: { facts: redactFacts(cv.facts), text: redactContactDetails(cv.text) },
       job: {
@@ -391,5 +428,7 @@ export async function prepareMaterials(
       availabilityWarnings: preferences ? cvAvailabilityWarnings(cv.text, preferences.startDate) : [],
     },
     materialsSchema,
+    { credentialWorkspaceId },
+    dependencies,
   );
 }

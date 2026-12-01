@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireOwner } from "@/lib/server/auth";
+import { requirePrimaryOwner } from "@/lib/server/auth";
 import { adminDb } from "@/lib/server/db";
 import { ApiError, assertSameOrigin, jsonError } from "@/lib/server/http";
 import { ownerDraft, ownedAttachments } from "@/lib/server/application-data";
@@ -17,7 +17,7 @@ export async function POST(
 ) {
   try {
     assertSameOrigin(request);
-    const owner = await requireOwner(),
+    const owner = await requirePrimaryOwner(),
       { id } = await context.params;
     const { row, draft } = await ownerDraft(owner.id, id);
     if (!["draft", "approved", "failed"].includes(draft.status))

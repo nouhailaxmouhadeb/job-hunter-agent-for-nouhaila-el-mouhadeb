@@ -14,16 +14,16 @@ export async function POST(request: Request) {
     const { error: receiptError } = await db.from("scheduler_nonces").insert({ nonce: verified.nonce, slot_key: verified.slot });
     if (receiptError?.code === "23505") return NextResponse.json({ skipped: true, message: "This evaluation worker request was already received." });
     if (receiptError) throw new ApiError(503, "The evaluation worker receipt could not be stored.");
-    const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
-    if (!email) throw new ApiError(503, "Configure the workspace owner before enabling automatic evaluation.");
-    let ownerId: string | undefined;
-    for (let page = 1; page <= 10 && !ownerId; page++) {
-      const { data, error } = await db.auth.admin.listUsers({ page, perPage: 100 });
-      if (error) throw new ApiError(503, "The evaluation worker could not resolve the workspace owner.");
-      ownerId = data.users.find(user => user.email?.toLowerCase() === email)?.id;
-      if (data.users.length < 100) break;
+    const { data: candidates, error: claimError } = await db.rpc("claim_next_evaluation_workspace");
+    if (claimError) throw new ApiError(503, "The private workspace evaluation scheduler is unavailable.");
+    const workspace = candidates?.[0] as { workspace_id: string; lease_token: string } | undefined;
+    if (!workspace) return NextResponse.json({ skipped: true, message: "No eligible private workspace is ready, or another native batch is running." });
+    try {
+      return NextResponse.json({ result: await runPendingEvaluations(workspace.workspace_id) }, { headers: { "Cache-Control": "private, no-store" } });
+    } finally {
+      // An unmatched or expired token cannot release a newer worker's lease.
+      // A failed release is recovered by the ten-minute crash-safe lease.
+      await db.rpc("release_evaluation_workspace", { p_workspace_id: workspace.workspace_id, p_lease_token: workspace.lease_token });
     }
-    if (!ownerId) throw new ApiError(409, "Sign in to your workspace and verify your CV before automatic evaluation can begin.");
-    return NextResponse.json({ result: await runPendingEvaluations(ownerId) }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) { return jsonError(error); }
 }

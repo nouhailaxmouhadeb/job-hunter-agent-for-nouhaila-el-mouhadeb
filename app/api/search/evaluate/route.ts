@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { adminDb } from "@/lib/server/db";
+import { assertActiveWorkspace } from "@/lib/server/workspaces";
 import { evaluateStoredJob } from "@/lib/server/evaluations";
 import { verifyServiceIdentity } from "@/lib/server/task-queue";
 import { ApiError, jsonError, readJson } from "@/lib/server/http";
@@ -16,19 +16,7 @@ export async function POST(request: Request) {
     );
     const parsed = schema.safeParse(await readJson(request, 2000));
     if (!parsed.success) throw new ApiError(400, "Invalid evaluation task.");
-    const {
-      data: { user },
-      error: ownerError,
-    } = await adminDb().auth.admin.getUserById(parsed.data.ownerId);
-    if (
-      ownerError ||
-      user?.email?.toLowerCase() !==
-        process.env.OWNER_EMAIL?.trim().toLowerCase()
-    )
-      throw new ApiError(
-        403,
-        "The evaluation target is not the workspace owner.",
-      );
+    await assertActiveWorkspace(parsed.data.ownerId);
     const evaluation = await evaluateStoredJob(
       parsed.data.ownerId,
       parsed.data.jobId,

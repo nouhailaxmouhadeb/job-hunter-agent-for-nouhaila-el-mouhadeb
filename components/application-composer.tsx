@@ -27,6 +27,7 @@ import s from "./panels.module.css";
 type Props = {
   job: Job;
   demo: boolean;
+  allowDirectGmail?: boolean;
   onClose: () => void;
   onNotice: (message: string) => void;
   initialDraft?: ApplicationDraft;
@@ -62,6 +63,7 @@ export default function ApplicationComposer({
   onClose,
   onNotice,
   initialDraft,
+  allowDirectGmail = false,
 }: Props) {
   const demo = workspaceDemo || job.demo;
   const titleId = useId();
@@ -81,7 +83,7 @@ export default function ApplicationComposer({
   const [dirty, setDirty] = useState(false);
   const [reviewed, setReviewed] = useState(false);
   const [approvalToken, setApprovalToken] = useState<string | null>(null);
-  const [gmailConnection, setGmailConnection] = useState<"checking" | "connected" | "unavailable">("checking");
+  const [gmailConnection, setGmailConnection] = useState<"checking" | "connected" | "unavailable">(allowDirectGmail && !demo ? "checking" : "unavailable");
   const [gmailWebApproval, setGmailWebApproval] = useState<{ snapshot: string; url: string } | null>(null);
   const [gmailWebOpened, setGmailWebOpened] = useState(false);
   const applicationUrl = safeUrl(job.applicationUrl || job.sourceUrl);
@@ -90,14 +92,14 @@ export default function ApplicationComposer({
   busyRef.current = !!busy;
 
   useEffect(() => {
-    if (demo) { setGmailConnection("unavailable"); return; }
+    if (demo || !allowDirectGmail) { setGmailConnection("unavailable"); return; }
     let active = true;
     fetch("/api/gmail/status", { cache: "no-store" })
       .then(async response => response.ok ? response.json() : null)
       .then(result => { if (active) setGmailConnection(result?.connected && result?.configured ? "connected" : "unavailable"); })
       .catch(() => { if (active) setGmailConnection("unavailable"); });
     return () => { active = false; };
-  }, [demo]);
+  }, [demo, allowDirectGmail]);
 
   useEffect(() => {
     const oldOverflow = document.body.style.overflow;
@@ -215,7 +217,7 @@ export default function ApplicationComposer({
   }
 
   async function approve() {
-    if (!draft || dirty || !reviewed || busy || demo || gmailConnection !== "connected") return;
+    if (!allowDirectGmail || !draft || dirty || !reviewed || busy || demo || gmailConnection !== "connected") return;
     setError("");
     setBusy("approve");
     setGmailWebApproval(null);
@@ -242,7 +244,7 @@ export default function ApplicationComposer({
   }
 
   async function send() {
-    if (!draft || !approvalToken || dirty || !reviewed || busy || demo || gmailConnection !== "connected") return;
+    if (!allowDirectGmail || !draft || !approvalToken || dirty || !reviewed || busy || demo || gmailConnection !== "connected") return;
     setError("");
     setBusy("send");
     try {
@@ -285,7 +287,7 @@ export default function ApplicationComposer({
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "Nouhaila_El_Mouhadeb_Cover_Letter.txt";
+    link.download = "Cover_Letter.txt";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -618,7 +620,7 @@ export default function ApplicationComposer({
                 {draft.coverLetter.trim() && (
                   <button type="button" className={s.attachment} onClick={downloadLetter} aria-label="Download reviewed cover letter">
                     <FileText size={13} />
-                    Nouhaila_El_Mouhadeb_Cover_Letter.txt
+                    Cover_Letter.txt
                     <Download size={11} />
                   </button>
                 )}
