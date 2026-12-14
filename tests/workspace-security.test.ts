@@ -43,6 +43,14 @@ test("client user_metadata cannot establish a trusted guest identity", () => {
   assert.equal(guestIdentity({ ...guest, app_metadata: { workspace_kind: "owner" } }, valid, now), null);
 });
 
+test("provider-assigned Auth UUID stays distinct from a server-owned reservation", () => {
+  const assigned = { ...guest, app_metadata: { workspace_kind: "guest", guest_reservation_id: guestB }, email: `guest-${guestB}@guest.job-hunter.invalid` };
+  assert.deepEqual(guestIdentity(assigned, valid, now), { id: guestA, email: null, kind: "guest", expiresAt: valid.expires_at });
+  assert.equal(guestIdentity({ ...assigned, app_metadata: { workspace_kind: "guest", guest_reservation_id: "malformed" } }, valid, now), null);
+  assert.equal(guestIdentity({ ...assigned, email: guest.email }, valid, now), null);
+  assert.equal(guestIdentity({ ...assigned, id: guestB }, valid, now), null);
+});
+
 test("deletion path validation excludes another user's files and traversal", () => {
   assert.equal(ownedDocumentPath(guestA, `${guestA}/${ownerId}/reviewed-cv.pdf`), true);
   for (const path of [

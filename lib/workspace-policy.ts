@@ -36,7 +36,9 @@ export function activeGuestAccount(account: WorkspaceAccount | null, userId: str
 }
 
 export function isManagedGuest(user: { id: string; email?: string | null; app_metadata?: Record<string, unknown> }) {
-  return UUID_PATTERN.test(user.id) && user.email === `guest-${user.id}@guest.job-hunter.invalid` &&
+  const reservation = user.app_metadata?.guest_reservation_id;
+  const tag = reservation === undefined ? user.id : typeof reservation === "string" && UUID_PATTERN.test(reservation) ? reservation : null;
+  return UUID_PATTERN.test(user.id) && tag !== null && user.email === `guest-${tag}@guest.job-hunter.invalid` &&
     user.app_metadata?.workspace_kind === "guest";
 }
 
