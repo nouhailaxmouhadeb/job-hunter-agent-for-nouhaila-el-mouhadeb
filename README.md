@@ -21,7 +21,7 @@ Each uploaded CV is the source of truth for its own workspace. No qualification,
 
 ## Implementation and activation status
 
-The public application serves **real job postings**. The **Use my CV** guest workflow was deployed on **14 December 2026**. Production guest CV upload, private isolation, shared searches and deletion were verified on15 December2026. The [release record](docs/DEPLOYMENT-RECORD.md) separates verified operation from account setup still required.
+The public application serves **real job postings**. The **Use my CV** guest workflow was deployed on **14 December 2026**. Production guest CV upload, private isolation, shared searches and deletion were verified on 15 December 2026. The [release record](docs/DEPLOYMENT-RECORD.md) separates verified operation from account setup still required.
 
 | Component | Verified operation / remaining setup |
 | --- | --- |
@@ -109,7 +109,7 @@ npm run build
 npm run test:e2e
 ```
 
-The guest runtime `f95096d` passes **121 unit tests** and TypeScript, with a successful [GitHub Actions workflow 49300315172](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/49300315172). The earlier guest UI run passed **43 local browser cases**, with one intentional duplicate viewport skip. Successful live guest acceptance and the final121-unit-test release are recorded independently in [testing](docs/TESTING.md) and the [release record](docs/DEPLOYMENT-RECORD.md). The earlier owner/public release passed 104 unit tests, 31 browser cases and four further anonymous production cases. Synthetic fixtures never represent real opportunities or send application emails.
+The guest runtime `f95096d` passes **121 unit tests** and TypeScript, with a successful [GitHub Actions workflow 49300315172](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/49300315172). The earlier guest UI run passed **43 local browser cases**, with one intentional duplicate viewport skip. Successful live guest acceptance and the final 121-unit-test release are recorded independently in [testing](docs/TESTING.md) and the [release record](docs/DEPLOYMENT-RECORD.md). The earlier owner/public release passed 104 unit tests, 31 browser cases and four further anonymous production cases. Synthetic fixtures never represent real opportunities or send application emails.
 
 ```sh
 gh auth login

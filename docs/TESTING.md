@@ -20,9 +20,11 @@ Tests cover PDF/DOCX extraction with synthetic files, source-supported facts, qu
 
 Browser tests require Chromium. Managed execution environments may need their inherited proxy and CA configuration; keep TLS verification enabled.
 
+The final runtime also passed GitHub Actions 49490703019 with 121 unit tests and 45 browser passes, plus one intentional skip. The production end-to-end guest flow passed on desktop and a mobile viewport.
+
 ## Guest workspace acceptance
 
-The guest workflow adds a separate isolation boundary. It was deployed on 14 December 2026 as `dpl_A5uHSqDM8razvEa8bf3MSUVKmHGx`. The owner/public results below remain a dated baseline. Final guest production checks passed on15 December2026. The actual browser flow and A/B API checks are recorded in DEPLOYMENT-RECORD.md, including the provider-cache limitation. The repeatable acceptance checklist is:
+The guest workflow adds a separate isolation boundary. It was deployed on 14 December 2026 as `dpl_A5uHSqDM8razvEa8bf3MSUVKmHGx`. The owner/public results below remain a dated baseline. Final guest production checks passed on 15 December 2026. The actual browser flow and A/B API checks are recorded in DEPLOYMENT-RECORD.md, including the provider-cache limitation. The repeatable acceptance checklist is:
 
 1. Start two independent browser contexts, create guest A and B, and confirm distinct Supabase sessions with no synthetic internal email displayed.
 2. Upload distinct synthetic PDF/DOCX files, review supported excerpts, and confirm each context sees only its own CV, preferences and status. Recheck that the owner’s original CV bytes and metadata remain unchanged.

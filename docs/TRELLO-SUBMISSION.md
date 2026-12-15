@@ -13,7 +13,7 @@ GitHub : https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-m
 Vercel : https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
 
 Application publiée : annonces réelles issues de cinq sources, recherches
-serveur à08h,12h,16h et20h (Europe/Paris), filtres, favoris et suivi.
+serveur à 08h, 12h, 16h et 20h (Europe/Paris), filtres, favoris et suivi.
 Les visiteurs peuvent importer leur CV PDF/Word dans leur espace privé
 et consulter le même catalogue. Parcours et isolation testés.
 
