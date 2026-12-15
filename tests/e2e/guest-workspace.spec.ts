@@ -21,11 +21,14 @@ async function navigate(page: Page, name: string | RegExp) {
   await page.locator(".sidebar").getByRole("button", { name, exact: true }).click();
 }
 
-async function fixture(page: Page, options: { active?: boolean; rejectStart?: boolean; rejectUpload?: boolean; initialCV?: CVProfile; originals?: Pick<CVProfile, "id" | "fileName" | "uploadedAt">[] } = {}) {
+async function fixture(page: Page, options: { active?: boolean; rejectStart?: boolean; rejectUpload?: boolean; delayInitialCV?: boolean; initialCV?: CVProfile; originals?: Pick<CVProfile, "id" | "fileName" | "uploadedAt">[] } = {}) {
   let active = Boolean(options.active);
   let cv: CVProfile | null = options.initialCV ? structuredClone(options.initialCV) : null;
   let originals = structuredClone(options.originals || []);
-  const state = { starts: 0, uploads: 0, deletes: 0, cvDeletions: [] as string[], verified: false, privateRequestsBeforeStart: [] as string[], gmailRequests: [] as string[] };
+  let releaseInitialCV = () => {};
+  const initialCVGate = new Promise<void>(resolve => { releaseInitialCV = resolve; });
+  let cvLoads = 0;
+  const state = { initialCVWaiting: false, releaseInitialCV, starts: 0, uploads: 0, deletes: 0, cvDeletions: [] as string[], verified: false, privateRequestsBeforeStart: [] as string[], gmailRequests: [] as string[] };
   await page.route("**/api/**", async route => {
     const request = route.request(), path = new URL(request.url()).pathname, method = request.method();
     const user = { id: "00000000-0000-4000-8000-000000000082", email: null, kind: "guest", expiresAt: "2026-12-08T10:00:00Z" };
@@ -42,6 +45,12 @@ async function fixture(page: Page, options: { active?: boolean; rejectStart?: bo
     if (/^\/api\/(?:cv|jobs|saved|applications|evaluate)(?:\/|$)/.test(path) && !active) state.privateRequestsBeforeStart.push(path);
     if (path.startsWith("/api/gmail/")) state.gmailRequests.push(path);
     if (path === "/api/cv") {
+      if (method === "GET" && ++cvLoads === 1 && options.delayInitialCV) {
+        const initial = { cv: structuredClone(cv), originals: structuredClone(originals), queuedEvaluations: 0 };
+        state.initialCVWaiting = true;
+        await initialCVGate;
+        return route.fulfill({ json: initial });
+      }
       if (method === "POST") {
         state.uploads++;
         if (options.rejectUpload) return route.fulfill({ status: 409, json: { error: "Guest spaces can keep up to 2 original CV files. Delete an unused CV before uploading another." } });
@@ -162,4 +171,24 @@ test("a guest can delete an older unused original while keeping their current CV
   await expect(page.getByRole("button", { name: `Delete original ${older.fileName}`, exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Skills", { exact: true })).toHaveValue("Spreadsheet reporting");
   expect(state.cvDeletions).toEqual([older.id]);
+});
+
+
+test("profile editing waits for the initial private CV read before accepting an upload", async ({ page }) => {
+  const state = await fixture(page, { active: true, delayInitialCV: true });
+  try {
+    await page.goto("/?section=profile");
+    await expect.poll(() => state.initialCVWaiting).toBe(true);
+    await expect(page.getByRole("button", { name: "Choose a file", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("status", { name: "Loading private profile", exact: true })).toBeVisible();
+    state.releaseInitialCV();
+    await expect(page.getByRole("button", { name: "Choose a file", exact: true })).toBeEnabled();
+    await page.locator('input[type="file"]').setInputFiles({ name: candidateCV.fileName, mimeType: "application/pdf", buffer: Buffer.from("%PDF-synthetic-fixture-only") });
+    await expect(page.getByLabel("Skills", { exact: true })).toHaveValue("Spreadsheet reporting");
+    await page.getByRole("checkbox", { name: /I checked these facts against my CV/ }).check();
+    await page.getByRole("button", { name: "Approve verified facts", exact: true }).click();
+    await expect(page.getByText("Facts reviewed and approved", { exact: true })).toBeVisible();
+    expect(state.uploads).toBe(1);
+    expect(state.verified).toBe(true);
+  } finally { state.releaseInitialCV(); }
 });

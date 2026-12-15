@@ -79,6 +79,8 @@ export async function POST(request: Request) {
       .from("cv-documents")
       .upload(path, parsed.bytes, {
         contentType: parsed.contentType,
+        // Recheck private Storage policies on every read, including expiry.
+        cacheControl: "0",
         upsert: false,
       });
     if (storageError)

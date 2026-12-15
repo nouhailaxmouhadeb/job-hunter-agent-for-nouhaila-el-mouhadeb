@@ -225,13 +225,13 @@ export default function Dashboard() {
       const session = explicitDemo ? { user: null, configured: false } : await api("/api/session");
       if (generation !== loadGeneration.current) return;
       if (session.user) {
-        setMode(session.user.kind === "guest" ? "guest" : "owner");
         const results = await Promise.allSettled([
           api("/api/jobs"), api("/api/saved"), api("/api/preferences"),
           api("/api/cv"), api("/api/search/history"), api("/api/applications"),
           api("/api/evaluate/pending"), api("/api/search/sources"),
         ]);
         if (generation !== loadGeneration.current) return;
+        setMode(session.user.kind === "guest" ? "guest" : "owner");
         const [j, savedResult, preferencesResult, cvResult, historyResult, applicationsResult, queueResult, sourcesResult] = results;
         setJobs(j.status === "fulfilled" ? j.value.jobs : []);
         setSaved(savedResult.status === "fulfilled" ? savedResult.value.saved || {} : {});
@@ -699,7 +699,13 @@ export default function Dashboard() {
             <EvaluationQueuePanel counts={evaluationQueue?.counts || {}} error={queueError} blockedReason={evaluationQueue?.items.find(item => item.status === "blocked")?.last_error || null} resuming={resumingQueue} onResume={() => void resumeEvaluations()} />
           )}
 
-          {privateLocked && (view === "profile" || view === "saved" || view === "applications") ? (
+          {loading && (view === "profile" || view === "settings") ? (
+            <section className="empty-state" role="status" aria-label={view === "profile" ? "Loading private profile" : "Loading private preferences"}>
+              <LoaderCircle size={24} className="spin" />
+              <h2>Loading your private workspace…</h2>
+              <p>Your CV and preferences will be ready in a moment.</p>
+            </section>
+          ) : privateLocked && (view === "profile" || view === "saved" || view === "applications") ? (
             <PublicWorkspaceGate section={view} onStartGuest={() => openGuestWorkspace()} onSignIn={signIn} onDiscover={() => navigate("discover")} />
           ) : view === "profile" ? (
             <ProfilePanel
