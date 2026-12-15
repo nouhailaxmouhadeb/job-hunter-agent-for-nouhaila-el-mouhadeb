@@ -21,18 +21,18 @@ Each uploaded CV is the source of truth for its own workspace. No qualification,
 
 ## Implementation and activation status
 
-The public application serves **real job postings**. The private guest workflow is an additional implementation whose live verification must be recorded before it is claimed as released. The [release record](docs/DEPLOYMENT-RECORD.md) separates verified operation from account setup still required.
+The public application serves **real job postings**. The **Use my CV** guest workflow was deployed on **14 December 2026**. Production guest CV upload, private isolation, shared searches and deletion were verified on15 December2026. The [release record](docs/DEPLOYMENT-RECORD.md) separates verified operation from account setup still required.
 
 | Component | Verified operation / remaining setup |
 | --- | --- |
-| Job discovery | Five documented public providers, persistent deduplicated postings, filters, source links and search history; 105 indexed postings at acceptance on 30 November 2026 |
-| Server scheduling | Native Supabase jobs installed; automatic 16:00 Europe/Paris search completed on 30 November with all five sources returning data |
+| Job discovery | Five documented public providers, persistent deduplicated postings, filters, source links and search history; 137 public postings returned on 14 December 2026 |
+| Server scheduling | Native Supabase jobs installed; a fresh 12:00 Europe/Paris run completed on 14 December, finding 101 postings and adding one |
 | Owner workspace | Owner token verification, secure HttpOnly session cookies, private CV retrieval/download integrity, saved jobs and tracking status verified in production |
-| Guest workspaces | Private sessions, CV upload, shared-catalogue copies and workspace-scoped evaluation are implemented separately; guest production acceptance is pending until added to the release record |
+| Guest workspaces | **Use my CV** is deployed: browser-bound private sessions, own CVs and shared public job catalogue. PDF/DOCX uploads, independent accounts, private tracking and deletion verified in production |
 | CV | Original stored privately and registered in the application; extracted facts still require owner review before Gemini use |
 | Gemini | Structured scoring/letters, Gateway OIDC, and encrypted owner Google key setup implemented; the live readiness check is blocked by Gateway account/payment verification, and no owner key was present at acceptance |
 | Gmail | Reviewed web-compose workflow and attachment downloads implemented/tested; final attachment and Send are manual in Gmail. Optional API OAuth is not configured; no actual application email has been sent |
-| GitHub access | Repository and descriptive history exist. The owner approved public visibility; the connector lacks administration permission, so professor access still depends on the owner's GitHub setting |
+| GitHub access | Public repository and descriptive history; public visibility verified on 14 December 2026 |
 
 The indexed count changes over time. It does not mean every posting is a suitable internship: contract/date gaps and confirmed conflicts are evaluated separately. Bounded coverage can produce a partial search status even when all five providers return data.
 
@@ -62,7 +62,7 @@ Open `http://localhost:3000`. Without service configuration, this is the labeled
 
 For connected operation:
 
-1. Install/link Supabase and apply migrations **001–008 in order**, once each. Register the configured owner in `workspace_accounts` before enabling the active-workspace RLS guard.
+1. Install/link Supabase and apply migrations **001–011 in order**, once each. Register the configured owner in `workspace_accounts` before enabling the active-workspace RLS guard.
 2. Configure the owner account, application origin, public Supabase URL/key, server secret, encryption key, and server-only owner ID. The same server-controlled setup provisions bounded guest identities; no visitor identity is accepted from request JSON.
 3. Set Supabase's Site URL and callback allowlist; disable public signups. An app-only original email-link verification fallback is available when a redirect is misconfigured.
 4. Select the owner’s Gemini access. Gateway OIDC requires eligible credits/account verification. Alternatively, save a Google AI Studio key in the authenticated Settings panel; it is encrypted server-side and explicitly selects direct Gemini. A server environment key is also supported for the configured owner only. Every guest must save a separate Google key in their own workspace; guests never fall back to server or owner credentials.
@@ -109,7 +109,7 @@ npm run build
 npm run test:e2e
 ```
 
-The prior owner/public release passed **104 unit tests**, TypeScript, production build, and **31 browser cases** (plus one intentional duplicate skip). Guest-specific verification must be recorded independently before claiming that workflow passed. Four additional anonymous desktop/mobile production smoke cases passed against real data. Owner/API and scheduled-run evidence is recorded separately in [testing](docs/TESTING.md) and the [release record](docs/DEPLOYMENT-RECORD.md). Synthetic fixtures never represent real opportunities or send application emails.
+The guest runtime `f95096d` passes **121 unit tests** and TypeScript, with a successful [GitHub Actions workflow 49300315172](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/49300315172). The earlier guest UI run passed **43 local browser cases**, with one intentional duplicate viewport skip. Successful live guest acceptance and the final121-unit-test release are recorded independently in [testing](docs/TESTING.md) and the [release record](docs/DEPLOYMENT-RECORD.md). The earlier owner/public release passed 104 unit tests, 31 browser cases and four further anonymous production cases. Synthetic fixtures never represent real opportunities or send application emails.
 
 ```sh
 gh auth login
@@ -124,7 +124,7 @@ The GitHub helper creates a private repository by default and will not overwrite
 
 | Service | Personal pilot |
 | --- | --- |
-| GitHub private repository | Usually $0 within account limits |
+| GitHub public repository | Usually $0 within account limits |
 | Vercel Hobby | $0 for eligible personal use within plan limits |
 | Supabase Free | $0 within quotas; database/storage limits and inactivity pausing apply |
 | Supabase Cron / Vault / pg_net | Uses the project's database resources; no separate Google Scheduler account required |
@@ -142,4 +142,4 @@ Database and stored CV objects need separate backups. The owner can delete unref
 
 ## Professor / Trello submission
 
-Under section 4 of the challenge, put **both URLs and Nouhaila El Mouhadeb's full name in the comments of the designated Trello card**, or attach both links to that same card with names containing the full student name. Do not create a separate submission card. Use the [Trello template](docs/TRELLO-SUBMISSION.md), retaining the actual integration status. The professor must be able to open the repository. If its visibility remains private, arrange read access or complete the owner-approved visibility change in GitHub; no collaborator invitation has been sent.
+Under section 4 of the challenge, put **both URLs and Nouhaila El Mouhadeb's full name in the comments of the designated Trello card**, or attach both links to that same card with names containing the full student name. Do not create a separate submission card. Use the [Trello template](docs/TRELLO-SUBMISSION.md), retaining the actual integration status. The repository is public; visibility was verified on 14 December 2026. Keep the actual AI activation status in the submission rather than claiming unverified live scores or sent applications.

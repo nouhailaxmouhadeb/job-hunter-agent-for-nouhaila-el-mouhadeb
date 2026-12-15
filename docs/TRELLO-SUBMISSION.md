@@ -12,16 +12,14 @@ Nouhaila El Mouhadeb — Job Hunter Agent
 GitHub : https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb
 Vercel : https://job-hunter-agent-for-nouhaila-el-mo.vercel.app
 
-Application publiée avec des annonces réelles issues de cinq sources,
-recherches serveur à 08h, 12h, 16h et 20h (Europe/Paris), CV privé,
-filtres, favoris, suivi et historique. Exécutions automatiques vérifiées.
+Application publiée : annonces réelles issues de cinq sources, recherches
+serveur à08h,12h,16h et20h (Europe/Paris), filtres, favoris et suivi.
+Les visiteurs peuvent importer leur CV PDF/Word dans leur espace privé
+et consulter le même catalogue. Parcours et isolation testés.
 
-Les évaluations et lettres Gemini sont implémentées ; leur activation
-nécessite encore la clé IA privée et la validation du CV par la propriétaire.
-Le parcours Gmail ouvre un brouillon relu : pièces jointes et envoi final
-effectués manuellement dans Gmail. Aucun envoi réel n'a été simulé.
-
-Accès au code : vérifier que le dépôt GitHub est public ou accessible au professeur.
+Les scores et lettres IA nécessitent une clé Gemini personnelle et
+la validation du CV. Gmail : brouillon relu, pièces jointes et envoi
+final effectués manuellement dans Gmail. Dépôt GitHub public.
 ```
 
 ## Evidence
@@ -29,9 +27,9 @@ Accès au code : vérifier que le dépôt GitHub est public ou accessible au pro
 - Personalized source, title/logo, responsive dark dashboard, setup documentation, `.env.example`, SQL migrations and descriptive commits.
 - Real provider collection and persisted search history; bounded coverage, unknown details and conflicts remain explicit.
 - Private original CV integrity, owner access, saved statuses and anonymous-access denial checked in production.
-- 104 unit tests, 31 browser passes plus one intentional skip, and four additional real production browser checks.
+- Corrected guest source release: 121 unit tests and TypeScript. The earlier guest UI source passed 43 local browser cases plus one intentional skip and GitHub Actions. Live CV upload, account isolation, tracking and deletion passed; provider-cache limits are recorded separately. Earlier owner/public release: 104 unit tests, 31 browser passes plus one intentional skip, and four additional real production browser checks.
 - Native scheduling actually ran while the dashboard was closed. This is separate from pending model access and individual application approval.
 
-See [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md) for precise evidence and [OWNER-SETUP.md](OWNER-SETUP.md) for the remaining owner actions. The repository remains private until its owner completes the approved visibility change or grants read access. The source ZIP can supplement submission but does not make the GitHub link accessible.
+See [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md) for precise evidence and [OWNER-SETUP.md](OWNER-SETUP.md) for the remaining owner actions. The repository is public as verified on 14 December 2026. The source ZIP is supplementary; the two required URLs remain the submission links.
 
 Keep CVs, keys, private scores, recipient details and application drafts out of a public Trello card.

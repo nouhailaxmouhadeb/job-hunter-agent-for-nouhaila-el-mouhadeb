@@ -35,7 +35,7 @@ flowchart LR
 - **Gemini:** evidence-based structured assessments and draft writing. The deterministic rubric computes scores; AI has no sending tool.
 - **Public preview:** accepts only real postings from the five automatic providers and explicitly projects their original job fields. Owner-supplied manual imports and demo rows remain outside this feed. It strips CV-derived evaluations, owner identity, notes, saved decisions, drafts, and attachment information. It does not fall back to fictional jobs after a configured backend error.
 
-Migrations `001_initial.sql` through `008_guest_upload_limits.sql` are ordered and should be applied once with migration tracking. Migration006 adds active-workspace enforcement; seed the exact configured owner account before serving the new runtime. The first migration is intentionally not a blindly repeatable reset.
+Migrations `001_initial.sql` through `011_guest_commit_expiry.sql` are ordered and should be applied once with migration tracking. Migration 006 adds active-workspace enforcement; seed the exact configured owner account before serving the new runtime. The first migration is intentionally not a blindly repeatable reset.
 
 | Entity | Purpose |
 | --- | --- |
@@ -92,7 +92,7 @@ No recruiter address is inferred from a naming convention. External portals rece
 
 Guest access belongs to the current browser session. Seven days without activity expires access; there is no email recovery or cross-browser identity claim. Users can delete only their own guest workspace, including private CV/draft objects and its Auth identity. Bounded scheduled cleanup removes expired guests and never targets the primary owner.
 
-Creation uses an atomic reservation: at most 50 stored guest accounts plus outstanding reservations, including expired accounts waiting for cleanup. Attempts are limited to eight per keyed IP digest per hour and 30 globally per day. Raw IP addresses are not retained. Upload/review reservations serialize each guest’s CV operations, allowing at most two retained original documents and 20 metadata versions, with 15 operations per five minutes and 50 per day. An inserted CV’s claim ID prevents concurrent requests from double-counting or bypassing the cap.
+Creation uses an atomic reservation: at most 50 stored guest accounts plus outstanding reservations, including expired accounts waiting for cleanup. The hosted Auth provider assigns the identity UUID; server-owned application metadata binds that identity to the reservation. A deferred constraint validates the final Auth row and current reservation expiry at transaction commit, after the provider has written its metadata. All private ownership uses the provider-returned UUID, while the internal synthetic address identifies the reservation. Attempts are limited to eight per keyed IP digest per hour and 30 globally per day. Raw IP addresses are not retained. Upload/review reservations serialize each guest’s CV operations, allowing at most two retained original documents and 20 metadata versions, with 15 operations per five minutes and 50 per day. An inserted CV’s claim ID prevents concurrent requests from double-counting or bypassing the cap.
 
 Guests may save and browse the shared catalogue without an AI key. Every AI request explicitly selects the authenticated workspace’s encrypted key. The server environment key, Vercel OIDC and Gateway budget are fallback options for the configured owner only. Provider failures never switch a guest to those credentials.
 

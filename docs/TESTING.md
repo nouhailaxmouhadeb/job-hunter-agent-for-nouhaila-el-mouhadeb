@@ -12,6 +12,8 @@ npm run build
 npm run test:e2e
 ```
 
+The corrected guest source release `f95096d` passes **121 unit tests** and TypeScript, including provider-assigned workspace identity, credential isolation and public catalogue projection tests. Its [GitHub Actions workflow 49300315172](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/49300315172) succeeded. The earlier guest UI source `e00c971` passed **43 browser cases**, with one intentional duplicate viewport skip. Live guest acceptance is being recorded separately below.
+
 The 30 November release passed TypeScript, **104 unit tests**, optimized build and **31 browser cases**, with one intentionally duplicated viewport case skipped. GitHub Actions run [46444707973](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/46444707973) records the full release result. The subsequent PDF-runtime fix `c730808` also passed the full workflow in [46655904386](https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/actions/runs/46655904386).
 
 Tests cover PDF/DOCX extraction with synthetic files, source-supported facts, qualified skills, dates/durations, deduplication, scoring, cache provenance, source transport bounds, queue retries/leases, Paris DST, signed nonces, private public-data projection, exact application approvals, email-token validation, credential encryption and Gmail-compose URL integrity. Owner/public browser mocks also check that secrets are cleared from forms and never appear in URLs.
@@ -20,7 +22,7 @@ Browser tests require Chromium. Managed execution environments may need their in
 
 ## Guest workspace acceptance
 
-The guest workflow adds a separate isolation boundary. The owner/public results below are a dated baseline, not evidence that guest deployment has passed. Record the guest deployment and live receipts separately after these checks:
+The guest workflow adds a separate isolation boundary. It was deployed on 14 December 2026 as `dpl_A5uHSqDM8razvEa8bf3MSUVKmHGx`. The owner/public results below remain a dated baseline. Final guest production checks passed on15 December2026. The actual browser flow and A/B API checks are recorded in DEPLOYMENT-RECORD.md, including the provider-cache limitation. The repeatable acceptance checklist is:
 
 1. Start two independent browser contexts, create guest A and B, and confirm distinct Supabase sessions with no synthetic internal email displayed.
 2. Upload distinct synthetic PDF/DOCX files, review supported excerpts, and confirm each context sees only its own CV, preferences and status. Recheck that the owner’s original CV bytes and metadata remain unchanged.

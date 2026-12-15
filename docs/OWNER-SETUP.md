@@ -1,6 +1,6 @@
 # Derniers réglages — Nouhaila El Mouhadeb
 
-L'application et les recherches serveur sont en service. Les derniers réglages concernent l'accès personnel à l'IA et l'accès du professeur au code.
+L'application, les recherches serveur et l'entrée visiteur **Use my CV** sont déployées. Le dépôt GitHub est public, visibilité vérifiée le 14 décembre 2026. Les derniers réglages personnels concernent la connexion IA et la validation du CV ; les vérifications réelles du parcours invité sont consignées séparément dans le rapport de livraison.
 
 ## 1. Ouvrir ton espace privé
 
@@ -59,12 +59,10 @@ Les invités utilisent uniquement le parcours Gmail web : leur propre session Gm
 
 Le statut de mise en service et les vérifications réelles du parcours invité doivent être confirmés dans [DEPLOYMENT-RECORD.md](DEPLOYMENT-RECORD.md) ; les preuves du parcours propriétaire ne les remplacent pas.
 
-## 6. Rendre le code accessible au professeur
+## 6. Transmettre les liens au professeur
 
-La publication du code a été autorisée, mais le connecteur ne possède pas les droits administrateur GitHub nécessaires pour changer sa visibilité. Depuis ton compte, ouvre :
+Le dépôt est **public**, visibilité vérifiée le 14 décembre 2026. Le professeur peut donc ouvrir le code sans invitation :
 
-https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb/settings
+https://github.com/nouhailaxmouhadeb/job-hunter-agent-for-nouhaila-el-mouhadeb
 
-Tout en bas : **Danger Zone → Change repository visibility → Public**, puis confirme. Si tu conserves le dépôt privé, donne un accès au professeur. Le CV et les clés ne font pas partie du dépôt.
-
-Enfin, ajoute les deux liens et ton nom complet dans les commentaires de la carte Trello désignée par le professeur, ou joins les deux liens nommés sur cette même carte. Le texte [TRELLO-SUBMISSION.md](TRELLO-SUBMISSION.md) conserve les limites d'activation encore réelles.
+Le CV et les clés ne font pas partie du dépôt. Ajoute les deux liens et ton nom complet dans les commentaires de la carte Trello désignée par le professeur, ou joins les deux liens nommés sur cette même carte. Le texte [TRELLO-SUBMISSION.md](TRELLO-SUBMISSION.md) conserve les limites d'activation encore réelles.
